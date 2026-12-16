@@ -88,7 +88,10 @@ jobs:
             echo "- VPN functionality requires user-provided configurations and has not been verified on physical hardware in CI."
           } > RELEASE_NOTES.md
 
+      # Account-wide artifact quota may be exhausted; release assets below are
+      # the authoritative download location.
       - name: Upload release artifacts
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: bpak-vpn-release-apks
@@ -103,7 +106,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --title "Bpak VPN $GITHUB_REF_NAME" \
-            --notes-file RELEASE_NOTES.md \
-            dist/*.apk dist/SHA256SUMS.txt
+          TAG="$GITHUB_REF_NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt RELEASE_NOTES.md --clobber
+          else
+            gh release create "$TAG" \
+              --title "Bpak VPN $TAG" \
+              --notes-file RELEASE_NOTES.md \
+              dist/*.apk dist/SHA256SUMS.txt
+          fi

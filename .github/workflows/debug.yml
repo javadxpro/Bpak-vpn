@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   debug:
@@ -62,7 +62,10 @@ jobs:
           sha256sum *.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      # GitHub's account-wide Actions artifact quota can be exhausted by other
+      # repositories. The release-asset fallback below is authoritative.
       - name: Upload debug APKs
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: bpak-vpn-debug-apks
@@ -70,3 +73,14 @@ jobs:
             dist/*.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
+
+      - name: Publish debug APKs as release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v0.1.0
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+            --title "Bpak VPN $TAG" \
+            --notes "Automated debug and release builds. See docs/ for the compatibility matrix and test results." \
+            --prerelease || true
+          gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt --clobber
