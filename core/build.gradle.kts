@@ -20,7 +20,7 @@ java {
 val verification by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Runs the dependency-free core unit test suite."
-    classpath = extensions.getByType(JavaPluginExtension::class.java).sourceSets.test.get().runtimeClasspath
+    classpath = project.extensions.getByType(JavaPluginExtension::class.java).sourceSets.test.get().runtimeClasspath
     mainClass.set("com.bpak.vpn.core.VerifyMainKt")
 }
 
