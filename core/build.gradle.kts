@@ -1,6 +1,6 @@
 // Pure-Kotlin, dependency-free protocol/configuration core.
 // No Android classes are used here: the module can be compiled and tested on a plain JVM.
-import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.api.plugins.JavaPluginExtension
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
@@ -20,7 +20,7 @@ java {
 val verification by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Runs the dependency-free core unit test suite."
-    classpath = extensions.getByType(SourceSetContainer::class.java).test.get().runtimeClasspath
+    classpath = extensions.getByType(JavaPluginExtension::class.java).sourceSets.test.get().runtimeClasspath
     mainClass.set("com.bpak.vpn.core.VerifyMainKt")
 }
 
