@@ -40,13 +40,15 @@ jobs:
       - name: Unit tests
         shell: bash
         run: |
-          set -o pipefail
-          ./gradlew --no-daemon --stacktrace :core:verification :app:assembleDebug 2>&1 | tee /tmp/gradle.log
-          rc=${PIPESTATUS[0]}
+          set +e
+          ./gradlew --no-daemon --stacktrace :core:verification :app:assembleDebug > /tmp/gradle.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/gradle.log
           if [ "$rc" -ne 0 ]; then
             echo "::error::Gradle exited with code $rc"
-            grep -E -A6 -B2 '(^e: |^FAILURE:|What went wrong|^> Task .* FAILED|Caused by:|^ERROR|error:|^\* Try:|Could not |Unresolved reference|not found|SDK location not found)' /tmp/gradle.log \
-              | head -120 | sed 's/^/::error::/'
+            grep -E -A8 -B3 '(^e: |^FAILURE:|What went wrong|^> Task .* FAILED|Caused by:|^ERROR|error:|^\* Try:|Could not |Unresolved reference|not found|SDK location not found|Cannot |Failed |Exception)' /tmp/gradle.log \
+              | head -160 | sed 's/^/::error::/' || true
             exit "$rc"
           fi
 
