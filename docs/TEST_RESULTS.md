@@ -35,15 +35,16 @@ Unit test coverage (40 tests): JSON codec, Base64, protocol detection for 12+ UR
 
 ### CI verification (observed)
 
-All three workflows were executed on the final commit `ae2ce89eade0957e277066124415446e8ed4593f`.
+All three workflows were executed on the final commit `4d3e83209b1892f7e26b01fea4828017f08c82fc` (release tag `v0.1.0`).
 
 | Workflow | Run ID | Result | What ran |
 | --- | --- | --- | --- |
-| Pull request validation | `49761235853` (PR #1) | **PASS** | source/dependency pins, `:core:dependencies`, `:core:verification` (40/40), `:app:lintDebug`, `:app:compileDebugKotlin`, security checks, `:app:assembleDebug` |
-| Debug build | `49760208183` | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleDebug`, SHA-256 checksums, release assets |
-| Release build | `49760209577` | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleRelease`, SHA-256 checksums, release notes, GitHub Release publish |
-| Debug build (first successful) | `49757986790` | PASS | same as above; first CI-produced APKs |
-| Release build (first successful) | `49758877408` | PASS | same as above |
+| Pull request validation | `49762420225` (PR #1, final commit) | **PASS** | source/dependency pins, `:core:dependencies`, `:core:verification` (40/40), `:app:lintDebug`, `:app:compileDebugKotlin`, security checks, `:app:assembleDebug` |
+| Debug build | `49762407909` (final commit) | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleDebug`, SHA-256 checksums, release assets |
+| Release build | `49762554283` (final commit / tag `v0.1.0`) | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleRelease`, SHA-256 checksums, release notes, GitHub Release publish |
+| Debug build (earlier) | `49760208183`, `49758881625`, `49757986790` | PASS | earlier successful builds on the same source tree |
+| Release build (earlier) | `49760209577`, `49758877408` | PASS | earlier successful release builds |
+| Pull request validation (earlier) | `49761235853` | PASS | validation on the pre-docs commit |
 
 `actions/upload-artifact@v4` failed in several runs with
 `Artifact storage quota has been hit`; this is an account-wide GitHub Actions
