@@ -28,6 +28,11 @@
 - Boot-time connection requires the user to enable it and depends on OEM background restrictions.
 - Battery optimisation, Doze and OEM task killers can still stop the service.
 
+## Release / CI
+
+- GitHub Actions artifact upload is currently blocked by an account-wide storage quota; APKs are published as GitHub Release assets instead.
+- Release APKs are **unsigned** because `SIGNING_*` GitHub Secrets were not configured. Sign them locally (see `INSTALL.md`) or configure the secrets. Debug APKs are signed with AGP's debug key and are installable.
+
 ## Verification gap (highest priority)
 
 No integration test against a controlled VPN/proxy server, no emulator test and no

@@ -9,9 +9,9 @@
 
 ## Install from a release
 
-1. Download the APK matching your device ABI from the GitHub Release. `app-universal-debug.apk` / `app-universal-release-unsigned.apk` works on all supported ABIs; `arm64-v8a` is correct for most modern phones.
+1. Download the APK matching your device ABI from [release v0.1.0](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
 2. Verify the download: `sha256sum -c SHA256SUMS.txt`.
-3. If the APK is unsigned (release workflow without signing secrets), sign it locally with your own key:
+3. The debug APKs are installable as-is. If you want to use an optimized release APK, sign it locally with your own key (the CI release is unsigned until `SIGNING_*` secrets are configured):
    ```
    keytool -genkeypair -v -keystore my-release.jks -alias bpak -keyalg RSA -keysize 4096 -validity 10000
    apksigner sign --ks my-release.jks --out Bpak-vpn-signed.apk app-universal-release-unsigned.apk

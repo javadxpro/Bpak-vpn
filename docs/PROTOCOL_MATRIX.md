@@ -56,4 +56,5 @@ Legend for **Status**:
 
 - 40 dependency-free JVM unit tests pass (`tools/verify.sh`). They cover parsing, detection, validation, engine selection (including REALITY/XTLS gating and raw-document-only endpoints), split tunnelling, DNS/route plans, IPv4/IPv6 packet checksums, DNS messages, lifecycle/reconnect/failure recovery, subscription diffs, redaction, serialization and sing-box config generation.
 - All Android Kotlin sources type-check against `android-35` stubs with zero errors.
+- CI compiles debug and release APKs (runs `49761235853`, `49760208183`, `49760209577`); release `v0.1.0` contains the APKs and SHA-256 checksums.
 - **No** controlled-server integration test, **no** emulator test, **no** physical-device test and **no** APK installation test has been completed yet. See `TEST_RESULTS.md`.

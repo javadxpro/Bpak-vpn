@@ -27,13 +27,38 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | `tools/validate.py` source/security checks | PASS (run as part of `verify.sh`) |
 | Android resource/manifest validity | PASS — `aapt2 compile`, `aapt2 link` and `aapt2 dump badging` on the full app manifest/resources (API 35 stubs) |
 | Gradle `assembleDebug` locally | NOT RUN (no Android SDK / JDK 17 / Gradle in sandbox) |
+| Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see CI section below) |
 | APK produced locally | NO |
+| APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.0` |
 
 Unit test coverage (40 tests): JSON codec, Base64, protocol detection for 12+ URI schemes, sing-box/V2Ray/Clash/.ovpn/wg.conf detection, VLESS/VMess/SS/SIP002/OpenVPN/WireGuard parsing, unknown-field preservation on export, validation errors, base64/plain subscriptions and diffing, engine selection + explicit pin + unsupported transport warnings, include/exclude split tunnelling, IPv4/IPv6 route plans, LAN-bypass CIDR subtraction, CIDR validation, connection lifecycle, permission denial, handshake timeout, exponential-backoff reconnect, engine-crash retry exhaustion, IPv4/IPv6 TCP/UDP packet checksums, DNS response construction, secret redaction, fingerprint stability, sing-box config generation/merge, profile and settings serialization round trips, REALITY/XTLS engine gating, raw-document-only endpoint selection, MASQUE unsupported status and Hysteria/Naive config generation.
 
-### CI verification
+### CI verification (observed)
 
-GitHub Actions workflows are configured for PR validation, debug builds and signed release builds. At the time this document was written, workflow results are recorded in the repository's Actions tab; this file will be updated with concrete run IDs after they complete. **No CI result is claimed here before it has been observed.**
+All three workflows were executed on the final commit `ae2ce89eade0957e277066124415446e8ed4593f`.
+
+| Workflow | Run ID | Result | What ran |
+| --- | --- | --- | --- |
+| Pull request validation | `49761235853` (PR #1) | **PASS** | source/dependency pins, `:core:dependencies`, `:core:verification` (40/40), `:app:lintDebug`, `:app:compileDebugKotlin`, security checks, `:app:assembleDebug` |
+| Debug build | `49760208183` | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleDebug`, SHA-256 checksums, release assets |
+| Release build | `49760209577` | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleRelease`, SHA-256 checksums, release notes, GitHub Release publish |
+| Debug build (first successful) | `49757986790` | PASS | same as above; first CI-produced APKs |
+| Release build (first successful) | `49758877408` | PASS | same as above |
+
+`actions/upload-artifact@v4` failed in several runs with
+`Artifact storage quota has been hit`; this is an account-wide GitHub Actions
+quota, not a build failure. The upload steps are `continue-on-error` and the
+authoritative APKs are published as GitHub Release assets at
+<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0>. The release
+contains `app-arm64-v8a-debug.apk`, `app-armeabi-v7a-debug.apk`,
+`app-universal-debug.apk`, `app-x86-debug.apk`, `app-x86_64-debug.apk`,
+matching `*-release-unsigned.apk` files, `SHA256SUMS.txt` (release APKs),
+`SHA256SUMS-debug.txt` (debug APKs) and `RELEASE_NOTES.md`.
+
+Release signing secrets were not configured, so the `*-release-unsigned.apk`
+files are **not installable** until signed locally. The `*-debug.apk` files are
+signed by AGP's auto-generated debug key and are installable, but have not been
+installed or exercised on a device in this repository.
 
 ### Not tested
 
@@ -51,7 +76,7 @@ GitHub Actions workflows are configured for PR validation, debug builds and sign
 ## Honest summary
 
 A compiled APK is **not** proof of VPN functionality. The pure logic of this
-project is unit-tested and the whole application is type-checked, but the VPN
-data path has **not** been integration-tested or verified on physical Android
-hardware in this repository. The final objective ("verifiably functional on a
+project is unit-tested, the whole application is type-checked, and both debug and
+release APKs compile in CI, but the VPN data path has **not** been
+integration-tested or verified on physical Android hardware in this repository. The final objective ("verifiably functional on a
 device") therefore remains open and is listed as the top item in `LIMITATIONS.md`.

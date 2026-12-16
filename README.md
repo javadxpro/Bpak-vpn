@@ -31,6 +31,23 @@ See the [protocol compatibility matrix](docs/PROTOCOL_MATRIX.md) before assuming
 a protocol works. "Config only" and "Via libbox" rows are **not** implemented
 connections.
 
+## Download
+
+Release [v0.1.0](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0) contains
+`app-universal-debug.apk` (installable, AGP debug-signed), per-ABI debug APKs,
+unsigned release APKs, and `SHA256SUMS*.txt` checksums. To install a release APK
+you must first sign it locally or configure the `SIGNING_*` GitHub Secrets.
+
+## Verification status
+
+| Status | Result |
+| --- | --- |
+| Implemented | Yes (see feature list above) |
+| Compiled | **Yes** — debug + release APKs built in GitHub Actions |
+| Unit-tested | **Yes** — 40/40 pure-JVM tests |
+| Integration-tested | **No** — no controlled VPN/proxy server test |
+| Verified on physical Android hardware | **No** |
+
 ## Quick start
 
 ```
