@@ -1,0 +1,53 @@
+# Phase 1 — Repository audit
+
+Date: 2026-12-16. Branch: `arena/fda821a2-bpak-vpn` (branched from `0584fb4a0396dce5d622d43d2079d8ff88ce5dd2` on `main`).
+
+## Existing state (before any changes)
+
+| Item | Finding |
+| --- | --- |
+| Tracked files | 1 (`README.md`) |
+| `README.md` content | `# Bpak-vpn` (11 bytes) |
+| Git history | Single grafted "Initial commit" |
+| Source code | None |
+| Build system | None (no Gradle, Maven, Bazel, CMake, package.json) |
+| Android project | None (no manifest, no `app/`, no resources) |
+| Dependencies | None declared |
+| Tests | None |
+| CI/CD | No workflows |
+| Native engines / binaries | None |
+| Secrets / credentials | None committed |
+
+`du -sh .` was 117 KB, essentially all `.git`. There was **no existing implementation to reuse** and no working feature that could be preserved. Every line of code in this project was therefore written from scratch; nothing was removed or rewritten.
+
+## Local build environment at audit time
+
+| Tool | Available? |
+| --- | --- |
+| JDK / `java` | No |
+| Android SDK / `ANDROID_HOME` | No |
+| Gradle | No |
+| Kotlin compiler | No |
+| Go / gomobile | No |
+| `adb` / emulator / physical device | No |
+| Node / Python | Yes |
+| GitHub Actions on the branch | Yes (verified with a probe workflow) |
+| Network | `github.com`, `api.github.com`, `codeload.github.com`, `registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org` only |
+
+### Consequence
+
+A real APK could not be produced **inside this sandbox**. Two independent verification paths were therefore established:
+
+1. **Local**: a pinned toolchain (`tools/bootstrap-tools.sh`) installs Temurin JDK 21 from a PyPI wheel, Kotlin compiler 2.1.21 and aapt2 from npm, and downloads `android-35/android.jar` from a Git blob whose SHA-1 is verified. `tools/verify.sh` compiles the pure-JVM core, runs the unit suite, and type-checks every Android Kotlin source against the real Android framework stubs.
+2. **CI**: GitHub Actions builds the Gradle project with JDK 17 + Android SDK and uploads debug/release APKs. See `.github/workflows/`.
+
+Neither path is claimed to be a substitute for physical-device testing.
+
+## Architecture and dependency selection conclusions
+
+- A **single `VpnService`** must own the TUN fd. Android permits one active VPN; independent per-engine services would evict each other.
+- Engines are integrated through one `VpnEngine` interface; engine failures are isolated and reported to the service state machine.
+- The app uses **no AndroidX, no Compose and no runtime network library**, so the whole application can be type-checked locally with only `android.jar`. This also removes a large unverifiable dependency surface. The only external runtime library is the pinned Apache-2.0 ZXing core for QR decoding.
+- A dependency-free Kotlin engine is bundled so the app is genuinely usable without any native library.
+- `libbox.aar` is **not** published on Maven Central and **not** committed: upstream SFA consumes a locally built AAR (`libs/libbox.aar`). The optional engine therefore binds the generated Java API reflectively and is only activated when a pinned, locally built AAR is placed in `app/libs/`.
+- `com.wireguard.android:tunnel` (Apache-2.0) is available on Maven Central, and Android's `Ikev2VpnProfile`/`VpnManager` exists on API 30+, but both own/manage their own VPN interface. Integrating either would violate the single-service design; they are documented as future adapters rather than silently stubbed.

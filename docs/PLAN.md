@@ -1,0 +1,33 @@
+# Implementation plan and milestone status
+
+| Phase | Milestone | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | Repository inspection & upstream research | Done | `AUDIT.md`, `RESEARCH.md` |
+| 1 | Protocol compatibility matrix | Done | `PROTOCOL_MATRIX.md` |
+| 2 | Architecture & dependency selection | Done | `ARCHITECTURE.md`, `DEPENDENCIES.md`, `gradle/DEPENDENCY_PINS.md` |
+| 3 | Gradle project, `:core` module, single `VpnService` | Done | `build.gradle.kts`, `UnifiedVpnService.kt` |
+| 3 | TUN builder, routing, DNS, split tunnelling, MTU, IPv6 | Done | `RoutePlanner.kt`, `UnifiedVpnService.buildTun()` |
+| 3 | Connection state machine, timeouts, reconnect, crash recovery | Done | `ConnectionStateMachine.kt`, 4 unit tests |
+| 4 | Primary engine: Kotlin TUN relay + TCP state machine | Done | `ProxyEngine.kt`, `Packet.kt` |
+| 4 | Primary engine dialers: SOCKS4/5, HTTP(S) CONNECT, SS AEAD, Trojan, VLESS (TCP/WS/TLS) | Done | `engine/dial/Dialers.kt` |
+| 4 | DNS forwarding (DoH/DoT/UDP/TCP) | Done | `DnsResolver.kt` |
+| 5 | Optional libbox engine adapter + sing-box config builder | Done (not integration-tested) | `LibboxEngine.kt`, `SingBoxConfig.kt` |
+| 5 | Dedicated WireGuard/Xray/IKEv2/Psiphon/DNS-tunnel engines; OpenVPN/OpenConnect/Tailscale/Tor libbox endpoints | **Partially done** — libbox adapter + pinned upstream build tags + raw-JSON endpoints; dedicated engines not integrated | `PROTOCOL_MATRIX.md`, `LIMITATIONS.md`, `tools/build-libbox.sh` |
+| 6 | Unified configuration management (file/clipboard/QR/URL/subscription/manual, groups, edit, duplicate, export, history) | Done | `ConfigParser.kt`, `Repository.kt`, `Screens.kt`, `QrScannerActivity.kt` |
+| 7 | Split tunnelling + network controls | Done | `AppRoutingScreen`, `RoutePlanner`, service builder |
+| 8 | Monitoring, diagnostics, 13 screens, light/dark | Done | `Screens.kt`, `Screens2.kt`, `Widgets.kt` |
+| 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done | `SecureStore.kt`, `Redaction.kt`, manifest |
+| 9 | Automated unit tests | Done (40 passing) | `VerifyMain.kt`, `TEST_RESULTS.md` |
+| 9 | Instrumented / controlled-server integration tests | **Not done** | highest priority next milestone |
+| 10 | GitHub Actions PR / debug / release / optional libbox build | Done (CI results pending observation) | `.github/workflows/` |
+| 10 | Signed release APKs, SHA-256, release notes, GitHub Release | Done in workflow; requires secrets | `release.yml` |
+
+## Next milestones (in priority order)
+
+1. **Integration harness**: run a controlled SOCKS5/HTTP/Shadowsocks/Trojan/VLESS server and an Android emulator, assert that HTTP traffic traverses the TUN, verify DNS answers and record real throughput. Mark protocols `integration-tested` only after this.
+2. **Physical-device matrix**: ARM64 + ARMv7, API 23/29/35, Wi-Fi→mobile migration, Doze, always-on VPN, boot restore, process termination, VPN permission lifecycle.
+3. **libbox AAR build in CI** from the pinned commit, then an end-to-end device test of VMess/Hysteria2/WireGuard.
+4. **UDP relay** for the bundled engine (SOCKS5 UDP ASSOCIATE + protocol-specific UDP) to support QUIC.
+5. **Dedicated engines** for the remaining families, each behind `VpnEngine` with its own capability declaration.
+6. **Security testing**: packet capture for DNS/IPv6/kill-switch leak claims, certificate validation tests, redaction fuzzing.
+7. **Performance**: flow-table limits, thread-pool tuning, buffer reuse, battery measurement.

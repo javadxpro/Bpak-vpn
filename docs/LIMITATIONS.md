@@ -1,0 +1,36 @@
+# Known limitations
+
+## Functional
+
+1. **The bundled engine is TCP + DNS only.** It terminates TCP flows and answers DNS from the virtual TUN resolver. Non-DNS UDP (QUIC/HTTP3, VoIP, games, NTP) is dropped and counted. No UDP relay, no full congestion control, no TCP retransmission logic (the kernel stack on the device retransmits).
+2. **No REALITY, XTLS Vision, gRPC, XHTTP or QUIC in the bundled engine.** Those profiles are refused with an explicit diagnostic rather than silently misconnected; they require libbox or Xray.
+3. **Shadowsocks 2022 is not implemented** in the bundled engine (identity-PSK handling); standard AEAD methods (`aes-128-gcm`, `aes-256-gcm`, `chacha20-ietf-poly1305` on API 28+) are.
+4. **libbox.aar is not bundled.** Build it from the pinned upstream commit (`tools/build-libbox.sh` / CI workflow). Until then, VMess, Hysteria/Hysteria2, TUIC, AnyTLS, WireGuard, SSH, NaiveProxy, OpenVPN endpoints and sing-box JSON cannot be connected. The adapter is reflection-based and has not been integration-tested.
+5. **No separate dedicated engines** for IKEv2/IPsec, Psiphon, DNS tunnels, MASQUE or AmneziaWG; configs are imported/preserved for some of these, but no connection is possible. OpenVPN, OpenConnect, Tailscale and Tor exist as **endpoints inside sing-box `v1.14.9`**, but only through a raw sing-box JSON document in the optional libbox AAR; there is no share-URI converter. Tor additionally requires an external Tor executable supplied by the user. MASQUE and IKEv2 are absent from the pinned stable release.
+6. **V2Ray/Xray JSON and Clash YAML** are detected and preserved but not converted to a usable configuration.
+7. **LAN bypass with IPv6 enabled** installs `::/0` without subtracting IPv6 ULA/link-local ranges. IPv4 LAN bypass uses exact CIDR subtraction.
+8. **Packet loss** is not measurable from `VpnService` without an active probe stream; the dashboard shows dropped UDP packets instead.
+9. **QR camera scanning** uses the deprecated `android.hardware.Camera` API; some Android 14+ devices may restrict it. Importing a QR image is supported as a fallback.
+
+## Security (do not over-claim)
+
+- **Kill switch is best effort.** It keeps the TUN up with no forwarding after an engine failure. Only Android's system setting "Block connections without VPN" (Always-on VPN) provides a hard guarantee.
+- **DNS leak protection is partial.** Plaintext DNS from apps is intercepted and forwarded over DoH/DoT/plain TCP/UDP through a protected socket. The resolver endpoint itself is outside the tunnel by design. No claim of anonymity is made.
+- **No IPv6 leak guarantee.** IPv6 is disabled by default; enabling it installs a default v6 route but was never leak-tested.
+- **No traffic integrity verification.** There is no packet-capture test proving that traffic cannot escape the tunnel during network transitions, Doze or app restart.
+- Logs are redacted heuristically. Users should still avoid pasting configurations into bug reports.
+
+## Platform / compatibility
+
+- `minSdk 23`, `targetSdk 35`. ARM64/ARMv7/x86/x86_64 splits are produced by Gradle, but only the pure-Kotlin code is architecture independent; native engines (when added) require matching ABI libraries.
+- Android 14+ foreground-service `specialUse` type is declared; Play Store review may require justification.
+- `QUERY_ALL_PACKAGES` is declared for split tunnelling; store distribution may require a different approach.
+- Boot-time connection requires the user to enable it and depends on OEM background restrictions.
+- Battery optimisation, Doze and OEM task killers can still stop the service.
+
+## Verification gap (highest priority)
+
+No integration test against a controlled VPN/proxy server, no emulator test and no
+physical-device test has been performed. A successful `assembleDebug` or a green
+unit suite does **not** establish that the tunnel carries traffic. This is the
+first item on the roadmap in `PLAN.md`.

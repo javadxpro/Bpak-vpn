@@ -1,0 +1,83 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.bpak.vpn"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.bpak.vpn"
+        minSdk = 23
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        // No native libraries of our own. An optional libbox.aar (built from
+        // pinned upstream sources by tools/build-libbox.sh) may be dropped into
+        // app/libs by CI; it is picked up by the fileTree dependency below.
+    }
+
+    signingConfigs {
+        // Release signing is only configured when GitHub Secrets are present.
+        val keystore = System.getenv("SIGNING_KEYSTORE")
+        if (!keystore.isNullOrBlank()) {
+            create("ciRelease") {
+                storeFile = rootProject.file(keystore)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            isMinifyEnabled = false
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+        release {
+            isMinifyEnabled = false
+            isShrinkResources = false
+            if (signingConfigs.findByName("ciRelease") != null) {
+                signingConfig = signingConfigs.getByName("ciRelease")
+            }
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+    packaging {
+        resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    // Apache-2.0 QR decoder (pinned, resolved from Maven Central).
+    implementation("com.google.zxing:core:3.5.3")
+    // Optional, verifiable upstream engine artifact (never committed to git).
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
+}

@@ -1,0 +1,21 @@
+Bpak VPN
+Copyright 2026 Bpak-vpn contributors
+
+This product includes software developed by the following upstream projects.
+Their code is not vendored in this repository; the references are for research
+and interoperability only.
+
+  SagerNet/sing-box             GPL-3.0       https://github.com/SagerNet/sing-box
+  SagerNet/sing-box-for-android GPL-3.0       https://github.com/SagerNet/sing-box-for-android
+  WireGuard/wireguard-android   Apache-2.0   https://github.com/WireGuard/wireguard-android
+  OpenVPN/openvpn3              AGPL-3.0     https://github.com/OpenVPN/openvpn3
+  XTLS/Xray-core                MPL-2.0      https://github.com/XTLS/Xray-core
+  amnezia-vpn/amneziawg-android Apache-2.0   https://github.com/amnezia-vpn/amneziawg-android
+  CluvexStudio/ZedSecure        AGPL-3.0     https://github.com/CluvexStudio/ZedSecure
+  Leadaxe/LxBox                 GPL-3.0       https://github.com/Leadaxe/LxBox
+  hiddify/hiddify-app           GPL-3.0       https://github.com/hiddify/hiddify-app
+  ZXing core                    Apache-2.0   https://github.com/zxing/zxing
+
+Optional engine: building app/libs/libbox.aar from SagerNet/sing-box v1.14.9
+links GPL-3.0 code into the APK. Distribution of such an APK must comply with
+GPL-3.0, including offering the complete corresponding source.
