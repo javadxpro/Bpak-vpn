@@ -38,7 +38,17 @@ jobs:
         run: python3 tools/validate.py
 
       - name: Unit tests
-        run: ./gradlew --no-daemon :core:verification :app:assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace :core:verification :app:assembleDebug 2>&1 | tee /tmp/gradle.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::Gradle exited with code $rc"
+            grep -E -A6 -B2 '(^e: |^FAILURE:|What went wrong|^> Task .* FAILED|Caused by:|^ERROR|error:|^\* Try:|Could not |Unresolved reference|not found|SDK location not found)' /tmp/gradle.log \
+              | head -120 | sed 's/^/::error::/'
+            exit "$rc"
+          fi
 
       - name: Generate SHA-256 checksums
         run: |
