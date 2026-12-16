@@ -20,6 +20,7 @@ binary host, and no native engine binary is committed to this repository.
 | gomobile (optional engine) | `v0.1.12` | `github.com/sagernet/gomobile` | version from upstream `go.mod` |
 | libbox build tags | exact `sharedTags` from `cmd/internal/build_libbox/main.go` at `v1.14.9` | upstream source | pinned in build script/workflow |
 | Android NDK (optional engine) | 28.0.13004108 | Android SDK | pinned in workflow |
+| Android platform / build-tools (CI) | `platforms;android-35`, `build-tools;35.0.0` | Android SDK | pinned in `.github/actions/setup-android/action.yml` |
 
 Gradle wrapper checksum verification is enabled. `tools/validate.py` fails the
 build if any pin listed here disappears from the build scripts.

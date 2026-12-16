@@ -19,6 +19,7 @@ REQUIRED_FILES = [
     "docs/AUDIT.md", "docs/RESEARCH.md", "docs/ARCHITECTURE.md", "docs/PROTOCOL_MATRIX.md",
     "docs/DEPENDENCIES.md", "docs/TEST_RESULTS.md", "docs/LIMITATIONS.md", "docs/PLAN.md",
     ".github/workflows/pr.yml", ".github/workflows/debug.yml", ".github/workflows/release.yml",
+    ".github/actions/setup-android/action.yml",
 ]
 
 SECRET_PATTERNS = [
@@ -91,7 +92,7 @@ def check_sources() -> None:
     for wf in (ROOT / ".github/workflows").glob("*.yml"):
         text = wf.read_text(encoding="utf-8")
         for line in text.splitlines():
-            if line.strip().startswith("- uses:") and "@" not in line:
+            if line.strip().startswith("- uses:") and "@" not in line and "./" not in line:
                 warnings.append(f"unpinned action in {wf.name}: {line.strip()}")
 
 check_security()
