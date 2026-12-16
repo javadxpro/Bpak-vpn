@@ -108,8 +108,8 @@ jobs:
         run: |
           TAG="$GITHUB_REF_NAME"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file RELEASE_NOTES.md
             gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt RELEASE_NOTES.md --clobber
+            gh release edit "$TAG" --notes "$(cat RELEASE_NOTES.md)"
           else
             gh release create "$TAG" \
               --target "$GITHUB_SHA" \

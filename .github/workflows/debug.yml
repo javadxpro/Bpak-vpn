@@ -59,8 +59,8 @@ jobs:
             cp "$apk" "dist/$(basename "$apk")"
           done
           cd dist
-          sha256sum *.apk > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          sha256sum *.apk > SHA256SUMS-debug.txt
+          cat SHA256SUMS-debug.txt
 
       # GitHub's account-wide Actions artifact quota can be exhausted by other
       # repositories. The release-asset fallback below is authoritative.
@@ -71,7 +71,7 @@ jobs:
           name: bpak-vpn-debug-apks
           path: |
             dist/*.apk
-            dist/SHA256SUMS.txt
+            dist/SHA256SUMS-debug.txt
           if-no-files-found: error
 
       - name: Publish debug APKs as release assets
@@ -83,4 +83,4 @@ jobs:
             --title "Bpak VPN $TAG" \
             --notes "Automated debug and release builds. See docs/ for the compatibility matrix and test results." \
             --prerelease || true
-          gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt --clobber
+          gh release upload "$TAG" dist/*.apk dist/SHA256SUMS-debug.txt --clobber
