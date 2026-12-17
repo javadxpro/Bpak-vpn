@@ -57,5 +57,5 @@ Legend for **Status**:
 
 - 41 dependency-free JVM unit tests pass (`tools/verify.sh`). They cover parsing, detection, validation, engine selection (including REALITY/XTLS gating, raw-document-only endpoints and the new bundled WireGuard selection), split tunnelling, DNS/route plans, IPv4/IPv6 packet checksums, DNS messages, lifecycle/reconnect/failure recovery, subscription diffs, redaction, serialization and sing-box config generation.
 - All Android Kotlin sources type-check against `android-35` stubs with zero errors.
-- CI compiles debug and release APKs with the real WireGuard AAR (v0.1.1 runs `49941434677`, `49941429270`, `49941451416`); release `v0.1.1` contains the APKs and SHA-256 checksums. The older v0.1.0 runs were `49762420225`, `49762407909`, `49762554283`.
+- CI compiles debug and release APKs with the real WireGuard AAR (current v0.1.2 runs `49946325327`, `49946317371`, `49946359627`); release `v0.1.2` contains the APKs and SHA-256 checksums and fixes the main-thread DNS error. Earlier v0.1.1 runs were `49941434677`, `49941429270`, `49941451416`; v0.1.0 runs were `49762420225`, `49762407909`, `49762554283`.
 - **No** controlled-server integration test, **no** emulator test, **no** physical-device test and **no** APK installation test has been completed yet. See `TEST_RESULTS.md`.

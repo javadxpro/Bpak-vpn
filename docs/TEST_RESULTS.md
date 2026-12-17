@@ -28,15 +28,37 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | `tools/validate.py` source/security checks | PASS (run as part of `verify.sh`) |
 | Android resource/manifest validity | PASS — `aapt2 compile`, `aapt2 link` and `aapt2 dump badging` on the source app manifest/resources (API 35 stubs). `tools:node="remove"` is processed by AGP's manifest merger in CI, not by `aapt2`. |
 | Gradle `assembleDebug` locally | NOT RUN (no Android SDK / JDK 17 / Gradle in sandbox) |
-| Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see v0.1.1 section below) |
+| Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see v0.1.2 section below) |
 | APK produced locally | NO |
-| APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.1` (and the earlier `v0.1.0`) |
+| APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.2` (and the earlier `v0.1.1` / `v0.1.0`) |
 
 Unit test coverage (41 tests): JSON codec, Base64, protocol detection for 12+ URI schemes, sing-box/V2Ray/Clash/.ovpn/wg.conf detection, VLESS/VMess/SS/SIP002/OpenVPN/WireGuard parsing, unknown-field preservation on export, validation errors, base64/plain subscriptions and diffing, engine selection + explicit pin + unsupported transport warnings, include/exclude split tunnelling, IPv4/IPv6 route plans, LAN-bypass CIDR subtraction, CIDR validation, connection lifecycle, permission denial, handshake timeout, exponential-backoff reconnect, engine-crash retry exhaustion, IPv4/IPv6 TCP/UDP packet checksums, DNS response construction, secret redaction, fingerprint stability, sing-box config generation/merge, profile and settings serialization round trips, REALITY/XTLS engine gating, raw-document-only endpoint selection, MASQUE unsupported status, Hysteria/Naive config generation, and selection of the bundled WireGuard tunnel engine (including the unsupported case when it is absent).
 
 ### CI verification (observed)
 
-#### v0.1.1 — WireGuard integration (current)
+#### v0.1.2 — main-thread DNS fix (current)
+
+All three workflows passed on commit `66390ea3d50b6d34f5faf72cac66b011b421f716`
+(tag `v0.1.2`, PR #1). This release fixes the user-reported
+`WireGuard start failed: NetworkOnMainThreadException`: `GoBackend` resolves
+peer hostnames with `InetAddress.getAllByName()` during `setState()`, so all
+backend calls now run on a dedicated executor instead of the main thread.
+
+| Workflow | Run ID | Result | What ran |
+| --- | --- | --- | --- |
+| Pull request validation | `49946325327` | **PASS** | source/dependency pins, `:core:dependencies`, `:core:verification` (41 tests), `:app:lintDebug`, `:app:compileDebugKotlin`, security checks, `:app:assembleDebug` |
+| Debug build | `49946317371` | **PASS** | `tools/validate.py`, `:core:verification` + `:app:assembleDebug`, SHA-256 checksums, debug APKs published as release assets |
+| Release build | `49946359627` | **PASS** | `tools/validate.py`, `:core:verification`, `:app:assembleRelease`, SHA-256 checksums, release notes, GitHub Release publish |
+
+The 13 release assets are at
+<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.2>: five debug APKs,
+five `*-release-unsigned.apk` files, `SHA256SUMS-debug.txt`, `SHA256SUMS.txt`
+and `RELEASE_NOTES.md`. The release target was corrected to
+`arena/fda821a2-bpak-vpn` and the prerelease flag removed. Its notes mention the
+main-thread fix and state that the WireGuard adapter is still not
+integration-tested on hardware.
+
+#### v0.1.1 — WireGuard integration (superseded by v0.1.2)
 
 All three workflows passed on commit `6527342d6ebdc9269fc2a0ce3822edcd1b7b8649`
 (tag `v0.1.1`, PR #1). This is the first CI run that resolves and compiles the
@@ -49,12 +71,11 @@ stubs because the sandbox cannot download Maven Central artifacts.
 | Debug build | `49941429270` | **PASS** | `tools/validate.py`, `:core:verification` + `:app:assembleDebug`, SHA-256 checksums, debug APKs published as release assets |
 | Release build | `49941451416` | **PASS** | `tools/validate.py`, `:core:verification`, `:app:assembleRelease`, SHA-256 checksums, release notes, GitHub Release publish |
 
-The 13 release assets are at
-<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1>: five debug APKs,
-five `*-release-unsigned.apk` files, `SHA256SUMS-debug.txt`, `SHA256SUMS.txt`
-and `RELEASE_NOTES.md`. The release target was corrected to
-`arena/fda821a2-bpak-vpn` and the prerelease flag removed. Its notes state that
-the WireGuard AAR is bundled but not integration-tested on hardware.
+Its 13 release assets are at
+<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1>. This release is
+superseded because `WireGuardEngine.start()` still called `GoBackend.setState()`
+on the main thread, producing `NetworkOnMainThreadException` on devices with
+hostname endpoints.
 
 #### v0.1.0 — initial release (superseded)
 
@@ -100,8 +121,10 @@ repository.
 A compiled APK is **not** proof of VPN functionality. The pure logic of this
 project is unit-tested, the whole application is type-checked (with local stubs
 for the WireGuard AAR), and both debug and release APKs compile in CI. The
-WireGuard adapter is now bundled and selectable, but it has **not** been started
-on a device, connected to a peer, or shown to carry traffic. No VPN data path
+WireGuard adapter is now bundled and selectable, and the v0.1.2 main-thread DNS
+fix is verified only by source review, local type-checking and a green CI build;
+it has **not** been started on a device, connected to a peer, or shown to carry
+traffic. No VPN data path
 has been integration-tested or verified on physical Android hardware in this
 repository. The final objective ("verifiably functional on a
 device") therefore remains open and is listed as the top item in `LIMITATIONS.md`.
