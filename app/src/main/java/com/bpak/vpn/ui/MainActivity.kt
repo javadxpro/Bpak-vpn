@@ -236,7 +236,9 @@ class MainActivity : Activity() {
             put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = contentResolver.insert(MediaStore.Files.getContentUri("external"), values)
+        val uri = contentResolver.insert(
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values
+        )
             ?: throw IllegalStateException("Could not create a Documents entry")
         try {
             val output = contentResolver.openOutputStream(uri, "w")
