@@ -19,7 +19,7 @@
 | 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done; exported diagnostics are explicit, do not add the raw profile, use best-effort secret redaction, and may include server hostname/IP | `SecureStore.kt`, `Redaction.kt`, manifest |
 | 9 | Automated unit tests | Done (41 passing) | `VerifyMain.kt`, `TEST_RESULTS.md` |
 | 9 | Instrumented / controlled-server integration tests | **Not done** | highest priority next milestone |
-| 10 | GitHub Actions PR / debug / release / optional libbox build | Done — v0.1.4 PR `50134348004`, debug `50134335925`, release `50134344801` all PASS (earlier v0.1.3 PR `49968525281` / `49969368594`, debug `49968513431` / `49969364663`, release `49968528172` / `49969407336`) | `.github/workflows/` |
+| 10 | GitHub Actions PR / debug / release / optional libbox build | Done — v0.1.4 final PR `50136448392`, debug `50136435436`, release `50136439940` all PASS (initial v0.1.4 runs `50134348004`, `50134335925`, `50134344801` also passed before the MediaStore primary-volume correction; earlier v0.1.3 PR `49968525281` / `49969368594`, debug `49968513431` / `49969364663`, release `49968528172` / `49969407336`) | `.github/workflows/` |
 | 10 | Signed release APKs, SHA-256, release notes, GitHub Release | Done for unsigned releases (signing secrets not configured); debug APKs signed by AGP; checksums + notes published in release `v0.1.4` (and earlier `v0.1.3` / `v0.1.2` / `v0.1.1` / `v0.1.0`) | `release.yml`, release `v0.1.4` |
 
 ## Next milestones (in priority order)

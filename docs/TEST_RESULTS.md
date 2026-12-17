@@ -38,8 +38,10 @@ Unit test coverage (41 tests): JSON codec, Base64, protocol detection for 12+ UR
 
 #### v0.1.4 — redacted diagnostic export (current)
 
-The three workflows passed on app commit `7b37da5a6f88f71fb998b8f2df8b71728829bb29`
-(tag `v0.1.4`, PR #1). Diagnostics now has **Save redacted logs to Documents**:
+The final three workflows passed on app commit `98aec7587dd69a7445727562545a8b70344fd965`
+(tag `v0.1.4`, PR #1). The MediaStore writer explicitly targets Android's
+primary external volume so the Documents relative path is writable; an earlier
+v0.1.4 run was superseded and the tag/assets were rebuilt after that correction. Diagnostics now has **Save redacted logs to Documents**:
 Android 10+ uses `MediaStore` with `RELATIVE_PATH=Documents` and no broad storage
 permission; Android 6–9 falls back to the system document picker. The report
 contains the last 500 in-memory log entries, connection state, app/API version,
@@ -57,9 +59,9 @@ source/build-verified only.
 
 | Workflow | Run ID | Result | What ran |
 | --- | --- | --- | --- |
-| Pull request validation | `50134348004` | **PASS** | dependency/pin validation, `:core:verification` (41 tests), app lint/compile, security checks and `:app:assembleDebug` |
-| Debug build | `50134335925` | **PASS** | source validation, tests, `:app:assembleDebug`, checksums and debug APK publishing |
-| Release build | `50134344801` | **PASS** | source validation, tests, `:app:assembleRelease`, checksums and GitHub Release publishing |
+| Pull request validation | `50136448392` | **PASS** | dependency/pin validation, `:core:verification` (41 tests), app lint/compile, security checks and `:app:assembleDebug` |
+| Debug build | `50136435436` | **PASS** | source validation, tests, `:app:assembleDebug`, checksums and debug APK publishing |
+| Release build | `50136439940` | **PASS** | source validation, tests, `:app:assembleRelease`, checksums, corrected release notes, and replacement of v0.1.4 release assets |
 
 Release [v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4)
 has 13 assets (five debug APKs, five unsigned release APKs, two checksum
