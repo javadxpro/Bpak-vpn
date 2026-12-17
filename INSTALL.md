@@ -10,7 +10,7 @@
 
 ## Install from a release
 
-1. Download the APK matching your device ABI from [release v0.1.1](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1) (includes WireGuard support). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
+1. Download the APK matching your device ABI from [release v0.1.2](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.2) (includes WireGuard support and the `NetworkOnMainThreadException` fix). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
 2. Verify the download: `sha256sum -c SHA256SUMS.txt`.
 3. The debug APKs are installable as-is. If you want to use an optimized release APK, sign it locally with your own key (the CI release is unsigned until `SIGNING_*` secrets are configured):
    ```
@@ -75,5 +75,6 @@ its key. No account, telemetry or cloud state exists.
 - **"VPN permission has not been granted"** — reopen the app and accept the system dialog; another always-on VPN may need to be disabled.
 - **"No installed engine"** — the selected protocol requires the optional `libbox.aar`; see above. The bundled engines support WireGuard wg.conf, SOCKS4/5, HTTP(S), Shadowsocks AEAD, Trojan and VLESS TCP/WS/TLS.
 - **WireGuard connects but app DNS/MTU/route settings seem ignored** — `GoBackend` builds the TUN from the wg.conf itself; only per-app split tunnelling is injected by the app (see `docs/LIMITATIONS.md`).
+- **`WireGuard start failed: NetworkOnMainThreadException`** — this was a bug in v0.1.1: `GoBackend` resolves peer hostnames with `InetAddress.getAllByName()` during `setState()`, which Android forbids on the main thread. v0.1.2 runs all backend calls on a dedicated executor. Use v0.1.2 or newer.
 - **Connection times out** — check **Diagnostics → Run checks** for TCP reachability and validation errors.
 - **Websites work but QUIC/video calls do not** — the bundled engine relays TCP + DNS only (see `docs/LIMITATIONS.md`).

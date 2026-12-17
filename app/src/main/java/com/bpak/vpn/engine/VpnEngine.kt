@@ -44,6 +44,8 @@ interface VpnEngine {
     fun stats(): EngineStats
     /** Optional in-place reconfiguration; returns true when the engine handled it. */
     fun reconfigure(request: EngineRequest, callback: EngineCallback): Boolean = false
+    /** Release engine-owned threads/resources when the service is destroyed. */
+    fun shutdown() = Unit
 }
 
 object EngineRegistry {

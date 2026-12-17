@@ -521,6 +521,7 @@ class UnifiedVpnService : GoBackend.VpnService() {
             }
         }
         background.shutdownNow()
+        if (::engines.isInitialized) engines.values.forEach { runCatching { it.shutdown() } }
         super.onDestroy()
     }
 }

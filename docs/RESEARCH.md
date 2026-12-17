@@ -90,6 +90,12 @@ without a second `VpnService`. Inspection of tag `1.0.20250531` corrected that:
   peer `AllowedIPs`). App-level address/DNS/MTU/route settings are therefore
   **not** applied to WireGuard connections; only per-app include/exclude split
   tunnelling is injected by rebuilding the immutable `Config`.
+- `InetEndpoint.getResolved()` calls `InetAddress.getAllByName(host)` during
+  `GoBackend.setStateInternal()` and its own Javadoc says it must not run on the
+  main thread. v0.1.1 called `setState()` from `onStartCommand()` and produced
+  `NetworkOnMainThreadException`. v0.1.2 dispatches all `GoBackend` calls
+  (`setState`, `getStatistics`) to a dedicated single-thread executor and
+  returns cached statistics to the main thread.
 
 These are source-level and build-level findings, not evidence of VPN traffic.
 No emulator, physical-device, controlled-server or traffic test has been run.

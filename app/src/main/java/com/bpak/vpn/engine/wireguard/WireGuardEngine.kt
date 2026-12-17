@@ -10,6 +10,11 @@ import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import com.wireguard.config.Interface
 import java.io.ByteArrayInputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * WireGuard engine backed by the official Apache-2.0
@@ -22,14 +27,28 @@ import java.io.ByteArrayInputStream
  * starting the library's own service. The AAR's own service is removed from the
  * merged manifest with `tools:node="remove"`. The backend therefore owns the TUN
  * fd and UDP socket for this engine; [EngineRequest.tun] is null.
+ *
+ * Threading: `GoBackend.setStateInternal()` resolves peer hostnames with
+ * `InetAddress.getAllByName()` inside `InetEndpoint.getResolved()`. Android
+ * throws `NetworkOnMainThreadException` for that DNS work, so every backend
+ * call runs on a dedicated single-thread executor. Statistics are sampled on
+ * that same executor and exposed through a cached, volatile [EngineStats].
  */
 class WireGuardEngine(private val context: Context) : VpnEngine {
     override val id: EngineId = EngineId.WIREGUARD_TUNNEL
     override val displayName: String = "WireGuard tunnel (wireguard-go)"
 
-    private var backend: GoBackend? = null
-    private var tunnel: Tunnel? = null
+    private val executor: ScheduledExecutorService =
+        Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "bpak-wireguard").apply { isDaemon = true }
+        }
+    private val generation = AtomicLong(0L)
+
+    @Volatile private var backend: GoBackend? = null
+    @Volatile private var tunnel: Tunnel? = null
     @Volatile private var running = false
+    @Volatile private var lastStats = EngineStats()
+    @Volatile private var statsTask: ScheduledFuture<*>? = null
 
     override fun isAvailable(context: Context): Boolean = try {
         Class.forName("com.wireguard.android.backend.GoBackend")
@@ -46,49 +65,86 @@ class WireGuardEngine(private val context: Context) : VpnEngine {
             callback.onFailed(id, "WireGuard configuration error: ${Redaction.redact(e.message ?: e.javaClass.simpleName)}", e)
             return
         }
-        try {
-            val backend = GoBackend(context)
-            val tunnel = object : Tunnel {
-                override fun getName(): String = "bpak"
-                override fun onStateChange(newState: Tunnel.State) {
-                    LogBus.d(id.display, "WireGuard state -> $newState")
+        val myGen = generation.incrementAndGet()
+        running = false
+        statsTask?.cancel(false)
+        statsTask = null
+        executor.submit {
+            if (myGen != generation.get()) return@submit
+            try {
+                val backend = GoBackend(context)
+                val tunnel = object : Tunnel {
+                    override fun getName(): String = "bpak"
+                    override fun onStateChange(newState: Tunnel.State) {
+                        LogBus.d(id.display, "WireGuard state -> $newState")
+                    }
+                }
+                this.backend = backend
+                this.tunnel = tunnel
+                val state = backend.setState(tunnel, Tunnel.State.UP, config)
+                if (myGen != generation.get()) {
+                    // A newer connect/disconnect superseded this start; tear down.
+                    withoutStoppingService { backend.setState(tunnel, Tunnel.State.DOWN, null) }
+                    return@submit
+                }
+                if (state == Tunnel.State.UP) {
+                    running = true
+                    lastStats = EngineStats()
+                    scheduleStats(myGen)
+                    callback.onReady(id, "WireGuard tunnel established with com.wireguard.android:tunnel 1.0.20250531")
+                } else {
+                    callback.onFailed(id, "WireGuard backend returned $state instead of UP", null)
+                }
+            } catch (e: Throwable) {
+                if (myGen == generation.get()) {
+                    running = false
+                    callback.onFailed(id, "WireGuard start failed: ${Redaction.redact(e.message ?: e.javaClass.simpleName)}", e)
                 }
             }
-            this.backend = backend
-            this.tunnel = tunnel
-            val state = backend.setState(tunnel, Tunnel.State.UP, config)
-            if (state == Tunnel.State.UP) {
-                running = true
-                callback.onReady(id, "WireGuard tunnel established with com.wireguard.android:tunnel 1.0.20250531")
-            } else {
-                callback.onFailed(id, "WireGuard backend returned $state instead of UP", null)
-            }
-        } catch (e: Throwable) {
-            running = false
-            callback.onFailed(id, "WireGuard start failed: ${Redaction.redact(e.message ?: e.javaClass.simpleName)}", e)
         }
     }
 
     override fun stop() {
-        val backend = backend ?: return
-        val tunnel = tunnel ?: return
+        generation.incrementAndGet()
         running = false
-        try {
-            withoutStoppingService { backend.setState(tunnel, Tunnel.State.DOWN, null) }
-        } catch (e: Exception) {
-            LogBus.w(id.display, "WireGuard shutdown reported ${e.javaClass.simpleName}")
+        statsTask?.cancel(false)
+        statsTask = null
+        executor.submit {
+            val b = backend ?: return@submit
+            val t = tunnel ?: return@submit
+            try {
+                withoutStoppingService { b.setState(t, Tunnel.State.DOWN, null) }
+            } catch (e: Exception) {
+                LogBus.w(id.display, "WireGuard shutdown reported ${e.javaClass.simpleName}")
+            }
+            lastStats = EngineStats()
         }
     }
 
-    override fun stats(): EngineStats {
-        val backend = backend ?: return EngineStats()
-        val tunnel = tunnel ?: return EngineStats()
-        return try {
-            val s: Statistics = backend.getStatistics(tunnel)
-            EngineStats(s.totalRx(), s.totalTx(), 0L)
-        } catch (e: Exception) {
-            EngineStats()
-        }
+    override fun stats(): EngineStats = lastStats
+
+    override fun shutdown() {
+        generation.incrementAndGet()
+        running = false
+        statsTask?.cancel(false)
+        statsTask = null
+        executor.shutdownNow()
+    }
+
+    private fun scheduleStats(myGen: Long) {
+        statsTask?.cancel(false)
+        statsTask = executor.scheduleAtFixedRate({
+            if (!running || myGen != generation.get()) return@scheduleAtFixedRate
+            val b = backend ?: return@scheduleAtFixedRate
+            val t = tunnel ?: return@scheduleAtFixedRate
+            try {
+                val s: Statistics = b.getStatistics(t)
+                lastStats = EngineStats(s.totalRx(), s.totalTx(), 0L)
+            } catch (e: Exception) {
+                // Keep the periodic task alive; a transient native read failure
+                // simply leaves the previously cached counters in place.
+            }
+        }, 1L, 1L, TimeUnit.SECONDS)
     }
 
     /**
