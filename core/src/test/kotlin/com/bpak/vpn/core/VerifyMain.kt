@@ -482,5 +482,25 @@ fun suite(): Int {
         Assert.ok(SingBoxConfig.build(naive)!!.contains("\"naive\""))
     }
 
+    t.test("WireGuard profiles select the bundled WireGuard tunnel engine") {
+        val conf = """
+            [Interface]
+            PrivateKey = YAnz5TF+mX6lLQf2gQyFhG8k1nK0eYy1pQf3tVvB7rT0kHk=
+            Address = 10.0.0.2/32
+            DNS = 1.1.1.1
+            [Peer]
+            PublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8DhssY=
+            Endpoint = wg.example.com:51820
+            AllowedIPs = 0.0.0.0/0
+        """.trimIndent()
+        val profile = ConfigParser.parseSingle(conf).first!!
+        Assert.eq(Protocol.WIREGUARD, profile.protocol)
+        val selection = EngineSelector.select(profile, setOf(EngineId.KOTLIN_PROXY, EngineId.WIREGUARD_TUNNEL))
+        Assert.eq(EngineId.WIREGUARD_TUNNEL, (selection as Selection.Success).engine)
+        val without = EngineSelector.select(profile, setOf(EngineId.KOTLIN_PROXY))
+        Assert.ok(without is Selection.Unsupported)
+        Assert.eq(true, EngineCapabilities.WIREGUARD.bundled)
+    }
+
     return t.run()
 }

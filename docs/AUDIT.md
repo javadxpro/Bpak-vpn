@@ -51,3 +51,24 @@ Neither path is claimed to be a substitute for physical-device testing.
 - A dependency-free Kotlin engine is bundled so the app is genuinely usable without any native library.
 - `libbox.aar` is **not** published on Maven Central and **not** committed: upstream SFA consumes a locally built AAR (`libs/libbox.aar`). The optional engine therefore binds the generated Java API reflectively and is only activated when a pinned, locally built AAR is placed in `app/libs/`.
 - `com.wireguard.android:tunnel` (Apache-2.0) is available on Maven Central, and Android's `Ikev2VpnProfile`/`VpnManager` exists on API 30+, but both own/manage their own VPN interface. Integrating either would violate the single-service design; they are documented as future adapters rather than silently stubbed.
+
+## Post-audit update (v0.1.1)
+
+The conclusions above describe the state at the initial repository inspection.
+Two of them were later revised after source-level inspection of the pinned
+WireGuard AAR (`com.wireguard.android:tunnel:1.0.20250531`):
+
+- The app now enables `android.useAndroidX=true` and links the Apache-2.0
+  WireGuard tunnel AAR plus its AndroidX annotation/collection transitive
+  dependencies and `desugar_jdk_libs:2.1.5`. The UI itself still uses framework
+  `View`s; no Compose was added. The "no AndroidX / only ZXing runtime library"
+  statement applies to the original v0.1.0 design, not to v0.1.1.
+- The WireGuard AAR was integrated without a second service. Its public
+  `GoBackend.VpnService` is subclassed by `UnifiedVpnService`, the AAR's own
+  service is removed from the merged manifest, and the backend establishes the
+  TUN through that same instance. See `RESEARCH.md` (follow-up section),
+  `ARCHITECTURE.md` ADR-1 and `DEPENDENCIES.md`.
+
+`libbox.aar` remains an optional, source-built artifact and is still not
+bundled. No physical-device or VPN-traffic verification was added by this
+update.

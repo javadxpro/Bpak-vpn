@@ -49,12 +49,13 @@ class ProxyEngine(private val context: Context) : VpnEngine {
     override fun start(request: EngineRequest, callback: EngineCallback) {
         this.request = request
         this.callback = callback
-        this.tun = request.tun
+        val fd = request.tun ?: throw IllegalStateException("Bundled engine requires a TUN fd")
+        this.tun = fd
         running.set(true)
         dnsIp = IpPacket.parseIpv4Address(request.plan.dnsServers.firstOrNull() ?: "10.126.126.2")
             ?: IpPacket.parseIpv4Address("10.126.126.2")!!
         dialer = DialerFactory.forProfile(request.profile, dialContext())
-        output = FileOutputStream(request.tun.fileDescriptor)
+        output = FileOutputStream(fd.fileDescriptor)
 
         Thread({ readLoop() }, "bpak-tun-reader").apply { isDaemon = true }.start()
         executor.submit {

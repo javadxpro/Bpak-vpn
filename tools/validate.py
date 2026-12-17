@@ -32,7 +32,15 @@ SECRET_PATTERNS = [
 
 PINS = {
     "build.gradle.kts": ["8.7.3", "2.1.21"],
-    "app/build.gradle.kts": ["com.google.zxing:core:3.5.3", "minSdk = 23", "targetSdk = 35"],
+    "app/build.gradle.kts": [
+        "com.google.zxing:core:3.5.3",
+        "com.wireguard.android:tunnel:1.0.20250531",
+        "com.android.tools:desugar_jdk_libs:2.1.5",
+        "isCoreLibraryDesugaringEnabled = true",
+        "minSdk = 23",
+        "targetSdk = 35",
+    ],
+    "gradle.properties": ["android.useAndroidX=true"],
     "gradle/wrapper/gradle-wrapper.properties": ["gradle-8.13-bin.zip", "distributionSha256Sum"],
 }
 
@@ -79,7 +87,7 @@ def check_sources() -> None:
     pins_doc = ROOT / "gradle/DEPENDENCY_PINS.md"
     if pins_doc.is_file():
         doc = pins_doc.read_text(encoding="utf-8")
-        for needle in ["8.7.3", "2.1.21", "8.13", "3.5.3", "v1.14.9", "45705f2fd5aaece9b64ee55802b5ec04e658c6a0"]:
+        for needle in ["8.7.3", "2.1.21", "8.13", "3.5.3", "1.0.20250531", "2.1.5", "1.9.1", "1.5.0", "v1.14.9", "45705f2fd5aaece9b64ee55802b5ec04e658c6a0"]:
             if needle not in doc:
                 warnings.append(f"gradle/DEPENDENCY_PINS.md does not mention {needle}")
     manifest = ROOT / "app/src/main/AndroidManifest.xml"
@@ -89,6 +97,10 @@ def check_sources() -> None:
             errors.append("VpnService permission declaration missing from manifest")
         if "android:allowBackup=\"false\"" not in text:
             errors.append("manifest must disable backups (credential vault)")
+        if 'xmlns:tools="http://schemas.android.com/tools"' not in text:
+            errors.append("manifest missing tools namespace for library service removal")
+        if "com.wireguard.android.backend.GoBackend$VpnService" not in text or 'tools:node="remove"' not in text:
+            errors.append("manifest must remove the WireGuard AAR VpnService to keep one service")
     for wf in (ROOT / ".github/workflows").glob("*.yml"):
         text = wf.read_text(encoding="utf-8")
         for line in text.splitlines():

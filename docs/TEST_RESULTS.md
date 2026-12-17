@@ -22,16 +22,17 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | Check | Result |
 | --- | --- |
 | `:core` Kotlin compilation | PASS — 0 errors |
-| `:core` unit suite | **PASS — 40 / 40** |
-| Android app type-check against Android 35 stubs | PASS — 0 errors (deprecation warnings for `android.hardware.Camera` only) |
+| `:core` unit suite | **PASS — 41 / 41** |
+| Android app type-check against Android 35 stubs | PASS — 0 errors (deprecation warnings for `android.hardware.Camera` only). WireGuard classes are represented by local type-check stubs in `tools/stubs/`; the real AAR is compiled only in CI. |
+| Real WireGuard AAR compilation locally | NOT RUN — Maven Central artifact is not downloadable in this sandbox; verified in CI |
 | `tools/validate.py` source/security checks | PASS (run as part of `verify.sh`) |
-| Android resource/manifest validity | PASS — `aapt2 compile`, `aapt2 link` and `aapt2 dump badging` on the full app manifest/resources (API 35 stubs) |
+| Android resource/manifest validity | PASS — `aapt2 compile`, `aapt2 link` and `aapt2 dump badging` on the source app manifest/resources (API 35 stubs). `tools:node="remove"` is processed by AGP's manifest merger in CI, not by `aapt2`. |
 | Gradle `assembleDebug` locally | NOT RUN (no Android SDK / JDK 17 / Gradle in sandbox) |
 | Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see CI section below) |
 | APK produced locally | NO |
 | APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.0` |
 
-Unit test coverage (40 tests): JSON codec, Base64, protocol detection for 12+ URI schemes, sing-box/V2Ray/Clash/.ovpn/wg.conf detection, VLESS/VMess/SS/SIP002/OpenVPN/WireGuard parsing, unknown-field preservation on export, validation errors, base64/plain subscriptions and diffing, engine selection + explicit pin + unsupported transport warnings, include/exclude split tunnelling, IPv4/IPv6 route plans, LAN-bypass CIDR subtraction, CIDR validation, connection lifecycle, permission denial, handshake timeout, exponential-backoff reconnect, engine-crash retry exhaustion, IPv4/IPv6 TCP/UDP packet checksums, DNS response construction, secret redaction, fingerprint stability, sing-box config generation/merge, profile and settings serialization round trips, REALITY/XTLS engine gating, raw-document-only endpoint selection, MASQUE unsupported status and Hysteria/Naive config generation.
+Unit test coverage (41 tests): JSON codec, Base64, protocol detection for 12+ URI schemes, sing-box/V2Ray/Clash/.ovpn/wg.conf detection, VLESS/VMess/SS/SIP002/OpenVPN/WireGuard parsing, unknown-field preservation on export, validation errors, base64/plain subscriptions and diffing, engine selection + explicit pin + unsupported transport warnings, include/exclude split tunnelling, IPv4/IPv6 route plans, LAN-bypass CIDR subtraction, CIDR validation, connection lifecycle, permission denial, handshake timeout, exponential-backoff reconnect, engine-crash retry exhaustion, IPv4/IPv6 TCP/UDP packet checksums, DNS response construction, secret redaction, fingerprint stability, sing-box config generation/merge, profile and settings serialization round trips, REALITY/XTLS engine gating, raw-document-only endpoint selection, MASQUE unsupported status, Hysteria/Naive config generation, and selection of the bundled WireGuard tunnel engine (including the unsupported case when it is absent).
 
 ### CI verification (observed)
 
@@ -69,6 +70,7 @@ installed or exercised on a device in this repository.
 | TUN TCP state machine under real browser traffic | Not integration-tested | Requires an Android device/emulator |
 | DNS over HTTPS / DoT against a live resolver | Not integration-tested | Requires network access from a device |
 | libbox engine start / `checkConfig` / TUN hand-off | Not integration-tested | AAR is not bundled; reflection API is unverified on device |
+| WireGuard `GoBackend.setState(UP)` / TUN establishment / UDP socket protection | Not integration-tested | Real AAR is compiled in CI but has never been started on a device or against a WireGuard peer in this repository |
 | Always-on VPN, boot restore, Doze, Wi-Fi↔mobile migration, process termination | Not verified | Requires physical device and long-running observation |
 | ARM64 / ARMv7 / x86 APK installation | Not verified | No device/emulator |
 | Kill switch effectiveness and DNS/IPv6 leak protection | **Not claimed** | Requires packet-capture tests on hardware |
@@ -77,7 +79,10 @@ installed or exercised on a device in this repository.
 ## Honest summary
 
 A compiled APK is **not** proof of VPN functionality. The pure logic of this
-project is unit-tested, the whole application is type-checked, and both debug and
-release APKs compile in CI, but the VPN data path has **not** been
-integration-tested or verified on physical Android hardware in this repository. The final objective ("verifiably functional on a
+project is unit-tested, the whole application is type-checked (with local stubs
+for the WireGuard AAR), and both debug and release APKs compile in CI. The
+WireGuard adapter is now bundled and selectable, but it has **not** been started
+on a device, connected to a peer, or shown to carry traffic. No VPN data path
+has been integration-tested or verified on physical Android hardware in this
+repository. The final objective ("verifiably functional on a
 device") therefore remains open and is listed as the top item in `LIMITATIONS.md`.

@@ -12,14 +12,18 @@ sing-box-only wrapper.
 - **Dependency-free pure-Kotlin core** (`:core`): JSON, Base64, configuration
   detection/parsing/validation/export, subscriptions, engine capability
   selection, split-tunnel route planning, connection state machine, IPv4/IPv6
-  packet + DNS codecs, secret redaction and serialization. 40 unit tests.
+  packet + DNS codecs, secret redaction and serialization. 41 unit tests.
 - **Bundled Kotlin TUN engine**: real TCP relay with dialers for SOCKS4, SOCKS5,
   HTTP/HTTPS CONNECT, Shadowsocks AEAD, Trojan and VLESS (TCP/WebSocket/TLS),
   plus DoH/DoT/UDP/TCP DNS forwarding. No native library required.
+- **Bundled official WireGuard engine**: pinned Apache-2.0
+  `com.wireguard.android:tunnel:1.0.20250531` AAR (`wireguard-go`) adapted into
+  the same single `VpnService`; wg.conf profiles are selectable. It has not been
+  integration-tested on hardware (see `docs/LIMITATIONS.md`).
 - **Optional sing-box / libbox engine** built from pinned upstream source, plus
   generated sing-box JSON configuration. `libbox.aar` is deliberately not
   bundled (see `docs/RESEARCH.md`).
-- **Single `VpnService`**: routes, DNS, per-app include/exclude, MTU, IPv6,
+- **Single `VpnService`**: Kotlin/libbox routes, DNS, per-app include/exclude, MTU, IPv6,
   LAN bypass, network-change monitoring, timeouts, automatic reconnect,
   foreground notification, Always-on/boot support and connection history.
 - **Security**: AES-256-GCM Android Keystore vault, no backups, redacted logs,
@@ -33,9 +37,11 @@ connections.
 
 ## Download
 
-Release [v0.1.0](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0) contains
+Release [v0.1.1](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1) contains
 `app-universal-debug.apk` (installable, AGP debug-signed), per-ABI debug APKs,
-unsigned release APKs, and `SHA256SUMS*.txt` checksums. To install a release APK
+unsigned release APKs, and `SHA256SUMS*.txt` checksums. It includes the
+bundled WireGuard engine. The older [v0.1.0](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0)
+release does not. To install a release APK
 you must first sign it locally or configure the `SIGNING_*` GitHub Secrets.
 
 ## Verification status
@@ -44,7 +50,7 @@ you must first sign it locally or configure the `SIGNING_*` GitHub Secrets.
 | --- | --- |
 | Implemented | Yes (see feature list above) |
 | Compiled | **Yes** — debug + release APKs built in GitHub Actions |
-| Unit-tested | **Yes** — 40/40 pure-JVM tests |
+| Unit-tested | **Yes** — 41/41 pure-JVM tests |
 | Integration-tested | **No** — no controlled VPN/proxy server test |
 | Verified on physical Android hardware | **No** |
 

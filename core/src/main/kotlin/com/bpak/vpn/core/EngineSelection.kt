@@ -67,9 +67,10 @@ object EngineCapabilities {
     )
 
     val WIREGUARD = EngineCapability(
-        engine = EngineId.WIREGUARD_TUNNEL, bundled = false,
+        engine = EngineId.WIREGUARD_TUNNEL, bundled = true,
         protocols = setOf(Protocol.WIREGUARD),
-        note = "com.wireguard.android:tunnel on Maven Central; adapter not integrated in this build."
+        transports = emptySet(),
+        note = "com.wireguard.android:tunnel 1.0.20250531 (wireguard-go, UDP). UnifiedVpnService extends GoBackend.VpnService; the AAR service is removed from the merged manifest, so no second service is started."
     )
 
     val PLATFORM_IKEV2 = EngineCapability(
@@ -116,9 +117,14 @@ object EngineSelector {
                 candidates.filter { profile.protocol in it.protocols }.map { it.engine }
             )
         }
+        // WireGuard is UDP-only, but TransportKind has no UDP member and wg.conf
+        // carries its own endpoint/AllowedIPs. Its capability therefore declares
+        // no share-URI transport and is exempt from the transport-kind check.
         val usable = candidates.filter { capability ->
             profile.protocol in capability.protocols &&
-                (profile.transport.kind in capability.transports || profile.protocol in setOf(Protocol.SING_BOX_JSON, Protocol.V2RAY_JSON, Protocol.CLASH_YAML)) &&
+                (profile.transport.kind in capability.transports ||
+                    capability.engine == EngineId.WIREGUARD_TUNNEL ||
+                    profile.protocol in setOf(Protocol.SING_BOX_JSON, Protocol.V2RAY_JSON, Protocol.CLASH_YAML)) &&
                 !(needsAdvancedTls && capability.engine == EngineId.KOTLIN_PROXY) &&
                 !(profile.protocol in capability.rawDocumentOnly && profile.format != ConfigFormat.SING_BOX_JSON)
         }

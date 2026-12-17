@@ -11,8 +11,8 @@ android {
         applicationId = "com.bpak.vpn"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         // No native libraries of our own. An optional libbox.aar (built from
         // pinned upstream sources by tools/build-libbox.sh) may be dropped into
         // app/libs by CI; it is picked up by the fileTree dependency below.
@@ -43,6 +43,7 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (signingConfigs.findByName("ciRelease") != null) {
                 signingConfig = signingConfigs.getByName("ciRelease")
             }
@@ -59,6 +60,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -78,6 +80,10 @@ dependencies {
     implementation(project(":core"))
     // Apache-2.0 QR decoder (pinned, resolved from Maven Central).
     implementation("com.google.zxing:core:3.5.3")
+    // Apache-2.0 WireGuard userspace tunnel (pinned, Maven Central).
+    // Includes wireguard-go native libs for arm64-v8a, armeabi-v7a, x86, x86_64.
+    implementation("com.wireguard.android:tunnel:1.0.20250531")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // Optional, verifiable upstream engine artifact (never committed to git).
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
 }

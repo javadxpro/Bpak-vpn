@@ -13,6 +13,11 @@ binary host, and no native engine binary is committed to this repository.
 | compileSdk / targetSdk | 35 | Android SDK | fixed in `app/build.gradle.kts` |
 | minSdk | 23 | Android 6.0 | fixed in `app/build.gradle.kts` |
 | ZXing core | 3.5.3 | Maven Central | Apache-2.0; QR decoding only |
+| WireGuard tunnel AAR | `com.wireguard.android:tunnel:1.0.20250531` | Maven Central | Apache-2.0; official `wireguard-go` userspace backend; pinned in `app/build.gradle.kts` |
+| AndroidX annotation (transitive) | 1.9.1 | Maven Central | Apache-2.0; runtime dependency of the WireGuard AAR |
+| AndroidX collection (transitive) | 1.5.0 | Maven Central | Apache-2.0; runtime dependency of the WireGuard AAR |
+| Core library desugaring | `com.android.tools:desugar_jdk_libs:2.1.5` | Google Maven | Apache-2.0; required by the AAR's Java 17 library calls on API 23+ |
+| `android.useAndroidX` | `true` | `gradle.properties` | required by the AAR's AndroidX runtime dependencies |
 | Android platform stubs (local type-check) | `Sable/android-platforms` `android-35/android.jar` blob `2d6652edf0fb6046a23638f3a2f2c6246c745b08` | GitHub API | Git blob SHA-1 verified in `tools/bootstrap-tools.sh` |
 | aapt2 (local manifest/resource check) | npm `aaptjs3@2.0.2` | npm registry | pinned |
 | sing-box / libbox (optional engine) | tag `v1.14.9`, commit `45705f2fd5aaece9b64ee55802b5ec04e658c6a0` | `SagerNet/sing-box` | built from source with `tools/build-libbox.sh`; commit verified; not bundled |
@@ -25,9 +30,17 @@ binary host, and no native engine binary is committed to this repository.
 Gradle wrapper checksum verification is enabled. `tools/validate.py` fails the
 build if any pin listed here disappears from the build scripts.
 
-## No bundled engines
+## Bundled and optional engines
 
-`app/libs/` is empty in git. The bundled Kotlin engine is self-contained. The
-optional libbox AAR must be built from the pinned upstream commit; CI workflow
-`.github/workflows/build-libbox.yml` performs that build and uploads the AAR as
-an artifact. It is never downloaded from a third-party binary mirror.
+`app/libs/` is empty in git. The bundled Kotlin proxy engine is self-contained.
+The official WireGuard tunnel AAR is now a pinned Maven Central dependency
+(`1.0.20250531`) and is bundled into every APK; its own `VpnService` is removed
+from the merged manifest, and `UnifiedVpnService` extends its public service
+class so the app still has exactly one `VpnService`. Its native `libwg-go.so`
+is supplied by that AAR for all four split ABIs; no third-party binary mirror
+is used.
+
+The optional libbox AAR must be built from the pinned upstream commit; CI
+workflow `.github/workflows/build-libbox.yml` performs that build and uploads
+the AAR as an artifact. It is never downloaded from a third-party binary
+mirror and is not bundled in the default build.

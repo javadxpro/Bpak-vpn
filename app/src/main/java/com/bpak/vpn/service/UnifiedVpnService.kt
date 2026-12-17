@@ -12,6 +12,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
+import com.wireguard.android.backend.GoBackend
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -30,12 +31,15 @@ import java.util.concurrent.Executors
 /**
  * The single coordinated VPN service for the entire application.
  *
- * It owns the VPN permission, the TUN interface, routing, DNS, split tunnelling,
- * foreground notification, state machine, monitoring and crash recovery. Engines
- * never create their own VpnService: they only receive the TUN fd through the
- * [EngineRequest] contract.
+ * It owns the VPN permission, foreground notification, state machine,
+ * monitoring and crash recovery. For the bundled Kotlin and optional libbox
+ * engines it also builds the TUN and hands the fd through [EngineRequest].
+ * The WireGuard engine is the one exception: this service extends the
+ * WireGuard AAR's public `GoBackend.VpnService`, so `GoBackend` establishes the
+ * TUN through this very instance. No second service is started; the AAR's own
+ * service is removed from the merged manifest.
  */
-class UnifiedVpnService : VpnService() {
+class UnifiedVpnService : GoBackend.VpnService() {
 
     companion object {
         const val ACTION_CONNECT = "com.bpak.vpn.CONNECT"
@@ -98,6 +102,10 @@ class UnifiedVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Completes GoBackend's static future again (harmless) and preserves
+        // its always-on callback path. The future is already completed by
+        // super.onCreate() before any connection can start.
+        super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_CONNECT -> {
                 val id = intent.getStringExtra(EXTRA_PROFILE_ID).orEmpty()
@@ -181,8 +189,11 @@ class UnifiedVpnService : VpnService() {
         val dns = Container.settings.dns()
         val network = Container.settings.network()
         val plan = RoutePlanner.plan(routing, dns, network)
-        val fd = buildTun(plan, routing, network)
-        if (fd == null) {
+        // WireGuard's GoBackend establishes the TUN itself through this very
+        // service's Builder; all other engines receive the fd from us.
+        val selfManagedTun = engine.id == EngineId.WIREGUARD_TUNNEL
+        val fd = if (selfManagedTun) null else buildTun(plan, routing, network)
+        if (!selfManagedTun && fd == null) {
             fail("VpnService.Builder.establish() returned null (another VPN may be active)")
             return
         }
@@ -262,8 +273,13 @@ class UnifiedVpnService : VpnService() {
                 lastDown = 0L; lastUp = 0L; lastSampleTime = connectedSince
                 speedHistory.clear()
                 StateBus.update {
-                    copy(state = ConnectionState.CONNECTED, engine = engine, lastError = "",
-                        connectedSince = connectedSince, tunInterface = "tun0 (fd ${tun?.fd ?: -1})")
+                    copy(
+                        state = ConnectionState.CONNECTED, engine = engine, lastError = "",
+                        connectedSince = connectedSince,
+                        tunInterface = if (engine == EngineId.WIREGUARD_TUNNEL)
+                            "WireGuard TUN (managed by GoBackend)"
+                        else "tun0 (fd ${tun?.fd ?: -1})"
+                    )
                 }
                 LogBus.i("engine", "${engine.display}: $detail")
                 updateNotification("Connected · ${profile?.name ?: "VPN"}")

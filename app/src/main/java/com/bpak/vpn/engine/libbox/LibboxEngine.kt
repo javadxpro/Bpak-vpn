@@ -168,7 +168,7 @@ class LibboxEngine(private val context: Context) : VpnEngine {
         override fun invoke(proxy: Any, method: Method, args: Array<out Any?>?): Any? {
             val name = method.name.lowercase()
             return when {
-                name.contains("opentun") -> request.tun.fd
+                name.contains("opentun") -> request.tun?.fd ?: -1
                 name.contains("autodetectinterfacecontrol") -> {
                     val fd = (args?.getOrNull(0) as? Number)?.toInt()
                     if (fd != null && fd > 0) runCatching { request.protectFd(fd) }

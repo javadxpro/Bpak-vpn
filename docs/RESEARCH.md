@@ -7,7 +7,7 @@ Statements below are about the upstream projects, not claims about this app.
 | Project | License (SPDX from GitHub API) | Architecture / build | Android VpnService compatibility | Reuse decision |
 | --- | --- | --- | --- | --- |
 | [SagerNet/sing-box](https://github.com/SagerNet/sing-box) | `NOASSERTION` in API; repository `LICENSE` is GPL-3.0 | Go core; `experimental/libbox` is the gomobile binding; SFA client consumes `libs/libbox.aar` built with `gomobile bind -javapkg=io.nekohasekai -libname=box` | **Yes.** `PlatformInterface.OpenTun(TunOptions)` returns a TUN fd owned by the app's `VpnService`; `Libbox.checkConfig`, `Libbox.newCommandServer`, `CommandServer.startOrReloadService` are the entry points | Optional engine, reflection adapter; AAR built from pinned `v1.14.9` by `tools/build-libbox.sh` |
-| [WireGuard/wireguard-android](https://github.com/WireGuard/wireguard-android) | Apache-2.0 | Kotlin/Java app; `com.wireguard.android:tunnel` AAR on Maven Central (`1.0.20250531`, `1.0.20260102` available); kernel backend with userspace `wireguard-go` fallback | Yes, but the library's `GoBackend` creates and owns its own `VpnService`/TUN | Not integrated; documented as a future adapter because of single-service conflict |
+| [WireGuard/wireguard-android](https://github.com/WireGuard/wireguard-android) | Apache-2.0 | Kotlin/Java app; `com.wireguard.android:tunnel` AAR on Maven Central (`1.0.20250531` pinned, later tags available); userspace `wireguard-go` backend | Yes: `GoBackend.VpnService` is a public non-final `VpnService` subclass | Initially deferred; **integrated in v0.1.1** by extending that public class from `UnifiedVpnService` and removing the AAR service from the merged manifest (see follow-up below) |
 | [OpenVPN/openvpn3](https://github.com/OpenVPN/openvpn3) | `NOASSERTION` (OpenVPN 3 Core is AGPL-3.0 with commercial licensing) | C++ class library, `client/ovpncli.hpp`; needs NDK/C++ build and a TUN adapter | Technically possible; AGPL-3.0 obligations and substantial native build | Not integrated; blocker documented |
 | [XTLS/Xray-core](https://github.com/XTLS/Xray-core) | MPL-2.0 | Go core; Android clients use gomobile/`libv2ray` style bindings or process execution | Possible via gomobile, but no verified pinned Android artifact | Not integrated; capability registry entry only |
 | [amnezia-vpn/amneziawg-android](https://github.com/amnezia-vpn/amneziawg-android) | Apache-2.0 (app); `amneziawg-go` is GPL-3.0 | Fork of wireguard-android with `awg-go` JNI | Yes, via own VpnService | Not integrated; AmneziaWG configs are imported and preserved |
@@ -17,7 +17,7 @@ Statements below are about the upstream projects, not claims about this app.
 
 ## VpnService compatibility findings
 
-- Android allows **one** active VPN connection. Starting a second `VpnService` revokes the first. Every engine must therefore consume the TUN fd created by a single service.
+- Android allows **one** active VPN connection. Starting a second `VpnService` revokes the first. Every engine must therefore consume the TUN fd created by a single service. The WireGuard AAR is the one exception to "engine receives an fd": its backend establishes the TUN through the same service's `Builder`, so the fd stays inside the AAR. See `ARCHITECTURE.md` ADR-1.
 - `VpnService.Builder` provides `addAddress`, `addRoute`, `addDnsServer`, `addAllowedApplication`, `addDisallowedApplication`, `setMtu`, `setMetered`. There is **no exclude-route API**: LAN bypass must be implemented by subtracting CIDRs from `0.0.0.0/0` (implemented and unit-tested in `RoutePlanner.routesExcluding`).
 - Outbound sockets must be `VpnService.protect()`-ed, otherwise the app's own proxy traffic re-enters the TUN and loops.
 - Android has no public API for a hard kill switch; the system setting "Block connections without VPN" (Always-on VPN) is the only robust mechanism. Our best-effort variant keeps the TUN up but stops forwarding.
@@ -61,6 +61,35 @@ ts_omit_synology,ts_omit_bird
 
 ## What was verified vs. assumed
 
-Verified from upstream source/build files: libbox gomobile entry points (`Libbox.setup`, `checkConfig`, `NewCommandServer`, `CommandServer.StartOrReloadService`, `PlatformInterface.OpenTun`), SFA's `libs/libbox.aar` dependency, hiddify-core's `gomobile bind` command, the WireGuard tunnel Maven coordinates, the `v1.14.9` protocol/option trees, the official `cmd/internal/build_libbox/main.go` command and tags, and the pinned tag's commit SHA / `go.mod`.
+Verified from upstream source/build files: libbox gomobile entry points (`Libbox.setup`, `checkConfig`, `NewCommandServer`, `CommandServer.StartOrReloadService`, `PlatformInterface.OpenTun`), SFA's `libs/libbox.aar` dependency, hiddify-core's `gomobile bind` command, the WireGuard tunnel Maven coordinates and `1.0.20250531` API (`GoBackend`, `GoBackend.VpnService`, `Backend`, `Tunnel`, `Config`, `Interface`, `Statistics`, `SharedLibraryLoader`, CMake/ABI build, AAR manifest), the `v1.14.9` protocol/option trees, the official `cmd/internal/build_libbox/main.go` command and tags, and the pinned tag's commit SHA / `go.mod`.
 
 Not assumed from READMEs alone: protocol support claims in `PROTOCOL_MATRIX.md` are based on the sing-box `protocol/` and `option/` source trees of the pinned release, and on the concrete dialers implemented in this repository. Any protocol not exercised by a dialer or an installed engine is marked **Not implemented**.
+
+
+## Follow-up — WireGuard single-service integration (v0.1.1)
+
+The initial research concluded that the WireGuard AAR could not be used
+without a second `VpnService`. Inspection of tag `1.0.20250531` corrected that:
+
+- `com.wireguard.android.backend.GoBackend.VpnService` is a **public static
+  non-final** subclass of `android.net.VpnService`. `UnifiedVpnService` now
+  extends it. Its `onCreate()` completes `GoBackend`'s private static
+  `GhettoCompletableFuture<VpnService>` before any connection starts, so
+  `GoBackend.setStateInternal()` reuses our service and its `Builder` instead
+  of starting the library service.
+- The AAR manifest declares `GoBackend$VpnService`; the app manifest removes it
+  with `tools:node="remove"`, leaving exactly one `VpnService` in the APK.
+- `GoBackend.setState(..., DOWN, ...)` calls `stopSelf()` on the completed
+  future. The adapter temporarily swaps in an incomplete future by reflection
+  so disconnect/reconnect does not destroy the coordinated service.
+  `app/proguard-rules.pro` keeps the reflected field/method names.
+- The AAR uses `androidx.annotation:1.9.1` and `androidx.collection:1.5.0`,
+  requires `android.useAndroidX=true`, and uses Java 17 library APIs; the app
+  enables `coreLibraryDesugaring` with `desugar_jdk_libs:2.1.5`.
+- `GoBackend` builds the TUN from the parsed wg.conf (`Address`, `DNS`, `MTU`,
+  peer `AllowedIPs`). App-level address/DNS/MTU/route settings are therefore
+  **not** applied to WireGuard connections; only per-app include/exclude split
+  tunnelling is injected by rebuilding the immutable `Config`.
+
+These are source-level and build-level findings, not evidence of VPN traffic.
+No emulator, physical-device, controlled-server or traffic test has been run.

@@ -5,11 +5,12 @@
 - Android 6.0 (API 23) or later.
 - No root access.
 - A user-provided VPN/proxy configuration (share link, `.ovpn`, `wg.conf`, JSON document, subscription URL or QR code).
-- For the full protocol set: the optional `libbox.aar` built from the pinned sing-box commit (see below).
+- WireGuard (`[Interface]` wg.conf / `wireguard://`) works out of the box: the pinned official tunnel AAR is downloaded from Maven Central at build time and bundled into the APK.
+- For the remaining non-bundled protocols: the optional `libbox.aar` built from the pinned sing-box commit (see below).
 
 ## Install from a release
 
-1. Download the APK matching your device ABI from [release v0.1.0](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
+1. Download the APK matching your device ABI from [release v0.1.1](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1) (includes WireGuard support). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
 2. Verify the download: `sha256sum -c SHA256SUMS.txt`.
 3. The debug APKs are installable as-is. If you want to use an optimized release APK, sign it locally with your own key (the CI release is unsigned until `SIGNING_*` secrets are configured):
    ```
@@ -27,7 +28,7 @@
 ```
 git clone https://github.com/javadxpro/Bpak-vpn.git
 cd Bpak-vpn
-./gradlew :core:verification           # 36 unit tests, pure JVM
+./gradlew :core:verification           # 41 unit tests, pure JVM
 ./gradlew :app:assembleDebug           # debug APKs + universal
 ```
 
@@ -41,7 +42,7 @@ tools/verify.sh
 ### Optional: enable the sing-box / libbox engine
 
 ```
-# Requires Go 1.25.x, JDK 17, Android NDK 28.0.13004108, gomobile
+# Requires Go 1.26.0, JDK 17, Android NDK 28.0.13004108, gomobile
 tools/build-libbox.sh
 ./gradlew :app:assembleRelease
 ```
@@ -72,6 +73,7 @@ its key. No account, telemetry or cloud state exists.
 ## Troubleshooting
 
 - **"VPN permission has not been granted"** — reopen the app and accept the system dialog; another always-on VPN may need to be disabled.
-- **"No installed engine"** — the selected protocol requires `libbox.aar`; see above. The bundled engine supports SOCKS4/5, HTTP(S), Shadowsocks AEAD, Trojan and VLESS TCP/WS/TLS.
+- **"No installed engine"** — the selected protocol requires the optional `libbox.aar`; see above. The bundled engines support WireGuard wg.conf, SOCKS4/5, HTTP(S), Shadowsocks AEAD, Trojan and VLESS TCP/WS/TLS.
+- **WireGuard connects but app DNS/MTU/route settings seem ignored** — `GoBackend` builds the TUN from the wg.conf itself; only per-app split tunnelling is injected by the app (see `docs/LIMITATIONS.md`).
 - **Connection times out** — check **Diagnostics → Run checks** for TCP reachability and validation errors.
 - **Websites work but QUIC/video calls do not** — the bundled engine relays TCP + DNS only (see `docs/LIMITATIONS.md`).

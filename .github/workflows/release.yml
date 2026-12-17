@@ -84,6 +84,7 @@ jobs:
             echo "## Notes"
             echo
             echo "- Release signing: ${{ steps.signing.outputs.available == 'true' && 'GitHub Secrets keystore' || 'UNSIGNED (secrets not configured)' }}"
+            echo "- The official WireGuard tunnel AAR 1.0.20250531 is bundled; wg.conf profiles are selectable. It has not been integration-tested on hardware."
             echo "- The optional sing-box/libbox engine is not bundled; see docs/INSTALL.md."
             echo "- VPN functionality requires user-provided configurations and has not been verified on physical hardware in CI."
           } > RELEASE_NOTES.md

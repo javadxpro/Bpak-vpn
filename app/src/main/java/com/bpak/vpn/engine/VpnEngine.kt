@@ -8,7 +8,8 @@ import java.net.Socket
 
 data class EngineRequest(
     val profile: VpnProfile,
-    val tun: ParcelFileDescriptor,
+    /** Null for engines that establish their own TUN through the service Builder (WireGuard). */
+    val tun: ParcelFileDescriptor?,
     val plan: VpnRoutePlan,
     val dns: DnsSettings,
     val network: NetworkSettings,
@@ -29,8 +30,10 @@ interface EngineCallback {
 data class EngineStats(val downBytes: Long = 0L, val upBytes: Long = 0L, val droppedPackets: Long = 0L)
 
 /**
- * The single contract every engine must implement. The service owns the TUN
- * interface and the VPN permission; an engine only owns its own I/O and threads.
+ * The single contract every engine must implement. The service owns the VPN
+ * permission and normally establishes the TUN, handing the fd to the engine.
+ * The bundled WireGuard engine is the exception: its upstream GoBackend
+ * establishes the TUN through the same service, so [EngineRequest.tun] is null.
  */
 interface VpnEngine {
     val id: EngineId
@@ -39,6 +42,8 @@ interface VpnEngine {
     fun start(request: EngineRequest, callback: EngineCallback)
     fun stop()
     fun stats(): EngineStats
+    /** Optional in-place reconfiguration; returns true when the engine handled it. */
+    fun reconfigure(request: EngineRequest, callback: EngineCallback): Boolean = false
 }
 
 object EngineRegistry {
@@ -50,6 +55,7 @@ object EngineRegistry {
         if (engines.isEmpty()) {
             register(EngineId.KOTLIN_PROXY) { com.bpak.vpn.engine.proxy.ProxyEngine(it) }
             register(EngineId.LIBBOX) { com.bpak.vpn.engine.libbox.LibboxEngine(it) }
+            register(EngineId.WIREGUARD_TUNNEL) { com.bpak.vpn.engine.wireguard.WireGuardEngine(it) }
         }
         return engines.mapValues { (_, factory) -> factory(context) }.filterValues { it.isAvailable(context) }
     }

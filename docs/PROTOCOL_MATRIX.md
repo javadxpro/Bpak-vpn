@@ -2,7 +2,7 @@
 
 Legend for **Status**:
 
-- **Implemented** — a real dialer/engine path exists in this repository and is unit-tested where testable.
+- **Implemented** — a real dialer/engine path exists in this repository and is unit-tested where testable. For WireGuard this is the pinned official AAR adapter, not a hand-written dialer; it has not been integration-tested.
 - **Via libbox** — a real adapter + config generation exists, but the GPL-3.0 `libbox.aar` must be built from the pinned upstream commit and installed; not integration-tested here.
 - **Config only** — configs are imported, validated, preserved and exported, but no engine can carry them in this build.
 - **Not implemented** — no working path; blocker documented.
@@ -11,7 +11,7 @@ Legend for **Status**:
 
 | Protocol | Required engine | Android compatibility | Supported config formats | Authentication | Status | Test results |
 | --- | --- | --- | --- | --- | --- | --- |
-| WireGuard | `com.wireguard.android:tunnel` or libbox | Yes (userspace/kernel backend); adapter conflicts with single-service design | `wireguard://`, `[Interface]` wg.conf | Curve25519 private/public key, PSK | Config only | parse + validation unit |
+| WireGuard | bundled `com.wireguard.android:tunnel:1.0.20250531` (or optional libbox) | Yes: `GoBackend.VpnService` is subclassed by `UnifiedVpnService`; AAR service removed from merged manifest | `[Interface]` wg.conf, `wireguard://` | Curve25519 private/public key, PSK | **Implemented (bundled AAR)** — uses wg.conf Address/DNS/MTU/AllowedIPs; app-level network settings ignored | parse, validation, selection unit; engine type-checked |
 | AmneziaWG | `amneziawg-go` JNI or sing-box fork | Yes, needs NDK/GPL-3.0 core | `vpn://`, wg.conf with `Jc/Jmin/…` | keys + obfuscation params | Config only (params preserved and flagged) | parse unit |
 | OpenVPN | libbox `openvpn` endpoint (`with_openvpn`) or openvpn3 (AGPL) | Yes via libbox | `.ovpn` (inline CA/cert/key preserved); raw sing-box JSON endpoint for connection | user/pass, TLS certificates, tls-auth | Via libbox (raw JSON only; `.ovpn` is config-only) | parse + redaction unit |
 | IKEv2/IPsec | Android `Ikev2VpnProfile` (API 30+) / strongSwan | Platform API works but owns its own VPN | `ikev2://` (generic URI) | PSK / EAP / certificates | Not implemented (no `protocol/ikev2` in pinned v1.14.9) | selection unit (unsupported) |
@@ -50,11 +50,12 @@ Legend for **Status**:
 | --- | --- | --- |
 | Kotlin ProxyEngine | Yes | SOCKS4/5, HTTP/HTTPS CONNECT, Shadowsocks AEAD, Trojan, VLESS (TCP/WS/TLS), direct |
 | sing-box / libbox | Optional AAR | VLESS, VMess, Trojan, Shadowsocks(+2022), SOCKS, HTTP, SSH, WireGuard, Hysteria/Hysteria2, TUIC, AnyTLS, Naive, sing-box JSON; OpenVPN/OpenConnect/Tailscale/Tor endpoints via raw JSON with upstream build tags |
-| WireGuard tunnel, Xray-core, OpenVPN 3, platform IKEv2, Tailscale, OpenConnect, Psiphon, Tor, DNS tunnels | No | Registry entries document capability; none are selectable |
+| WireGuard tunnel AAR | Yes | WireGuard (`[Interface]` wg.conf / `wireguard://`); UDP-only, `wireguard-go` userspace backend |
+| Xray-core, OpenVPN 3, platform IKEv2, Tailscale, OpenConnect, Psiphon, Tor, DNS tunnels | No | Registry entries document capability; none are selectable |
 
 ## Actual test results (2026-12-16)
 
-- 40 dependency-free JVM unit tests pass (`tools/verify.sh`). They cover parsing, detection, validation, engine selection (including REALITY/XTLS gating and raw-document-only endpoints), split tunnelling, DNS/route plans, IPv4/IPv6 packet checksums, DNS messages, lifecycle/reconnect/failure recovery, subscription diffs, redaction, serialization and sing-box config generation.
+- 41 dependency-free JVM unit tests pass (`tools/verify.sh`). They cover parsing, detection, validation, engine selection (including REALITY/XTLS gating, raw-document-only endpoints and the new bundled WireGuard selection), split tunnelling, DNS/route plans, IPv4/IPv6 packet checksums, DNS messages, lifecycle/reconnect/failure recovery, subscription diffs, redaction, serialization and sing-box config generation.
 - All Android Kotlin sources type-check against `android-35` stubs with zero errors.
 - CI compiles debug and release APKs (final runs `49762420225`, `49762407909`, `49762554283`); release `v0.1.0` contains the APKs and SHA-256 checksums.
 - **No** controlled-server integration test, **no** emulator test, **no** physical-device test and **no** APK installation test has been completed yet. See `TEST_RESULTS.md`.
