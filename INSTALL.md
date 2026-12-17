@@ -10,7 +10,7 @@
 
 ## Install from a release
 
-1. Download the APK matching your device ABI from [release v0.1.2](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.2) (includes WireGuard support and the `NetworkOnMainThreadException` fix). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
+1. Download the APK matching your device ABI from [release v0.1.3](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.3) (includes WireGuard support, the main-thread fix and handshake verification). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
 2. Verify the download: `sha256sum -c SHA256SUMS.txt`.
 3. The debug APKs are installable as-is. If you want to use an optimized release APK, sign it locally with your own key (the CI release is unsigned until `SIGNING_*` secrets are configured):
    ```
@@ -75,6 +75,14 @@ its key. No account, telemetry or cloud state exists.
 - **"VPN permission has not been granted"** — reopen the app and accept the system dialog; another always-on VPN may need to be disabled.
 - **"No installed engine"** — the selected protocol requires the optional `libbox.aar`; see above. The bundled engines support WireGuard wg.conf, SOCKS4/5, HTTP(S), Shadowsocks AEAD, Trojan and VLESS TCP/WS/TLS.
 - **WireGuard connects but app DNS/MTU/route settings seem ignored** — `GoBackend` builds the TUN from the wg.conf itself; only per-app split tunnelling is injected by the app (see `docs/LIMITATIONS.md`).
-- **`WireGuard start failed: NetworkOnMainThreadException`** — this was a bug in v0.1.1: `GoBackend` resolves peer hostnames with `InetAddress.getAllByName()` during `setState()`, which Android forbids on the main thread. v0.1.2 runs all backend calls on a dedicated executor. Use v0.1.2 or newer.
+- **`WireGuard start failed: NetworkOnMainThreadException`** — fixed in v0.1.2: `GoBackend` resolves peer hostnames with `InetAddress.getAllByName()` during `setState()`, which Android forbids on the main thread. All backend calls now run on a dedicated executor.
+- **وصل میشود ولی اینترنت کار نمیکند / سایتها باز نمیشوند** — در v0.1.2 اپ بلافاصله بعد از `wgTurnOn()` نوشته `Connected` میشد، حتی اگر سرور پاسخ نمیداد. v0.1.3 صبر میکند تا `GoBackend.getStatistics()` یک handshake واقعی (`latestHandshake > 0` و `tx > 0`) نشان دهد؛ در غیر این صورت بعد از تایماوت خطای `WireGuard handshake timed out` میدهد. اگر این خطا را دیدید، موارد زیر را بررسی کنید:
+  - `Endpoint` سرور روی **UDP** قابل دسترس باشد (پورت معمولاً 51820؛ فایروال/ISP ممکن است UDP را ببندد).
+  - `PrivateKey` بخش `[Interface]` و `PublicKey` بخش `[Peer]` با سرور همخوانی داشته باشند؛ در صورت وجود `PresharedKey` هم باید دقیق باشد.
+  - `AllowedIPs = 0.0.0.0/0` (و در صورت IPv6، `::/0`) باشد؛ در غیر این صورت فقط همان subnet از تونل میرود.
+  - خط `DNS = ...` وجود داشته باشد و سرور DNS داخل `AllowedIPs` قرار گیرد.
+  - تنظیمات **App routing** روی حالت پیشفرض (`ALL`) باشد؛ اگر اپلیکیشنی را `exclude` کرده باشید ترافیکش از VPN رد نمیشود.
+  - لاگ **Diagnostics** را نگاه کنید: عبارت `WireGuard config:` تعداد peerها، وجود default route و DNS را چاپ میکند، و `handshake confirmed` / `handshake timed out` نتیجه را مشخص میکند.
+  - همچنان هیچ تست دستگاه/سرور واقعی در این مخزن انجام نشده؛ اگر همه موارد بالا درست بود، لطفاً لاگ Diagnostics و مشخصات سرور (بدون کلید خصوصی) را بفرستید.
 - **Connection times out** — check **Diagnostics → Run checks** for TCP reachability and validation errors.
 - **Websites work but QUIC/video calls do not** — the bundled engine relays TCP + DNS only (see `docs/LIMITATIONS.md`).

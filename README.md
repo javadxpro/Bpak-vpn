@@ -37,12 +37,14 @@ connections.
 
 ## Download
 
-Release [v0.1.2](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.2) contains
+Release [v0.1.3](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.3) contains
 `app-universal-debug.apk` (installable, AGP debug-signed), per-ABI debug APKs,
 unsigned release APKs, and `SHA256SUMS*.txt` checksums. It includes the
-bundled WireGuard engine and the main-thread DNS fix. [v0.1.1](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1)
-had a `NetworkOnMainThreadException` on WireGuard start; [v0.1.0](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0)
-had no WireGuard engine at all. To install a release APK
+bundled WireGuard engine, the main-thread DNS fix, and handshake-gated
+connection state. [v0.1.2](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.2)
+still reported "Connected" before a peer handshake; [v0.1.1](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1)
+had `NetworkOnMainThreadException`; [v0.1.0](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0)
+had no WireGuard engine. To install a release APK
 you must first sign it locally or configure the `SIGNING_*` GitHub Secrets.
 
 ## Verification status
@@ -84,7 +86,9 @@ Implemented + Compiled + Unit-tested: parsing, detection, validation, engine
 selection (including the bundled WireGuard engine), routing, lifecycle,
 packet/DNS codecs, redaction, storage. The whole Android app is type-checked
 (with local stubs for the WireGuard AAR), and the real AAR is compiled in CI.
-WireGuard backend/DNS work is dispatched off the main thread.
+WireGuard backend/DNS work is dispatched off the main thread, and the app no
+longer reports `CONNECTED` until `GoBackend.getStatistics()` shows a real peer
+handshake.
 **Not** integration-tested against a real VPN server, **not** installed on an
 emulator, **not** verified on physical Android hardware; the WireGuard adapter
 in particular has never been started on a device. A green build is not proof that a tunnel works. Do not treat the

@@ -11,8 +11,8 @@ android {
         applicationId = "com.bpak.vpn"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
         // No native libraries of our own. An optional libbox.aar (built from
         // pinned upstream sources by tools/build-libbox.sh) may be dropped into
         // app/libs by CI; it is picked up by the fileTree dependency below.

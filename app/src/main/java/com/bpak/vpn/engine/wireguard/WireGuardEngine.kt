@@ -31,8 +31,13 @@ import java.util.concurrent.atomic.AtomicLong
  * Threading: `GoBackend.setStateInternal()` resolves peer hostnames with
  * `InetAddress.getAllByName()` inside `InetEndpoint.getResolved()`. Android
  * throws `NetworkOnMainThreadException` for that DNS work, so every backend
- * call runs on a dedicated single-thread executor. Statistics are sampled on
- * that same executor and exposed through a cached, volatile [EngineStats].
+ * call runs on a dedicated single-thread executor.
+ *
+ * Honest state: `wgTurnOn()` only starts the userspace tunnel; it does not
+ * prove the peer answered. `onReady` is withheld until `GoBackend.getStatistics()`
+ * reports a non-zero latest-handshake time and transmitted bytes, or until the
+ * configured connect timeout produces an explicit handshake-timeout failure.
+ * This avoids a fake "Connected" state when the endpoint/key/UDP path is wrong.
  */
 class WireGuardEngine(private val context: Context) : VpnEngine {
     override val id: EngineId = EngineId.WIREGUARD_TUNNEL
@@ -47,6 +52,8 @@ class WireGuardEngine(private val context: Context) : VpnEngine {
     @Volatile private var backend: GoBackend? = null
     @Volatile private var tunnel: Tunnel? = null
     @Volatile private var running = false
+    @Volatile private var readyReported = false
+    @Volatile private var handshakeDeadline = 0L
     @Volatile private var lastStats = EngineStats()
     @Volatile private var statsTask: ScheduledFuture<*>? = null
 
@@ -65,8 +72,11 @@ class WireGuardEngine(private val context: Context) : VpnEngine {
             callback.onFailed(id, "WireGuard configuration error: ${Redaction.redact(e.message ?: e.javaClass.simpleName)}", e)
             return
         }
+        logConfigSummary(request, config)
+        val timeoutMs = request.network.connectTimeoutMs.coerceAtLeast(5_000L)
         val myGen = generation.incrementAndGet()
         running = false
+        readyReported = false
         statsTask?.cancel(false)
         statsTask = null
         executor.submit {
@@ -83,18 +93,18 @@ class WireGuardEngine(private val context: Context) : VpnEngine {
                 this.tunnel = tunnel
                 val state = backend.setState(tunnel, Tunnel.State.UP, config)
                 if (myGen != generation.get()) {
-                    // A newer connect/disconnect superseded this start; tear down.
                     withoutStoppingService { backend.setState(tunnel, Tunnel.State.DOWN, null) }
                     return@submit
                 }
-                if (state == Tunnel.State.UP) {
-                    running = true
-                    lastStats = EngineStats()
-                    scheduleStats(myGen)
-                    callback.onReady(id, "WireGuard tunnel established with com.wireguard.android:tunnel 1.0.20250531")
-                } else {
+                if (state != Tunnel.State.UP) {
                     callback.onFailed(id, "WireGuard backend returned $state instead of UP", null)
+                    return@submit
                 }
+                running = true
+                lastStats = EngineStats()
+                handshakeDeadline = System.currentTimeMillis() + timeoutMs
+                LogBus.i(id.display, "WireGuard TUN is up; waiting up to ${timeoutMs}ms for a peer handshake")
+                scheduleStats(myGen, callback)
             } catch (e: Throwable) {
                 if (myGen == generation.get()) {
                     running = false
@@ -131,20 +141,72 @@ class WireGuardEngine(private val context: Context) : VpnEngine {
         executor.shutdownNow()
     }
 
-    private fun scheduleStats(myGen: Long) {
+    private fun scheduleStats(myGen: Long, callback: EngineCallback) {
         statsTask?.cancel(false)
         statsTask = executor.scheduleAtFixedRate({
-            if (!running || myGen != generation.get()) return@scheduleAtFixedRate
+            if (myGen != generation.get()) {
+                teardownStale()
+                return@scheduleAtFixedRate
+            }
+            if (!running) return@scheduleAtFixedRate
             val b = backend ?: return@scheduleAtFixedRate
             val t = tunnel ?: return@scheduleAtFixedRate
             try {
                 val s: Statistics = b.getStatistics(t)
                 lastStats = EngineStats(s.totalRx(), s.totalTx(), 0L)
+                val latestHandshake = s.peers()
+                    .mapNotNull { s.peer(it)?.latestHandshakeEpochMillis }
+                    .maxOrNull() ?: 0L
+                if (!readyReported) {
+                    when {
+                        latestHandshake > 0L && s.totalTx() > 0L -> {
+                            readyReported = true
+                            LogBus.i(id.display, "WireGuard handshake confirmed (rx=${s.totalRx()}, tx=${s.totalTx()}, lastHandshake=$latestHandshake)")
+                            callback.onReady(id, "WireGuard handshake confirmed with com.wireguard.android:tunnel 1.0.20250531")
+                        }
+                        System.currentTimeMillis() > handshakeDeadline -> {
+                            readyReported = true
+                            running = false
+                            statsTask?.cancel(false)
+                            withoutStoppingService { b.setState(t, Tunnel.State.DOWN, null) }
+                            LogBus.w(id.display, "WireGuard handshake timed out (rx=${s.totalRx()}, tx=${s.totalTx()}, lastHandshake=$latestHandshake)")
+                            callback.onFailed(
+                                id,
+                                "WireGuard handshake timed out. Check Endpoint reachability (UDP), PrivateKey/PublicKey/PresharedKey, and that AllowedIPs routes the DNS server.",
+                                null
+                            )
+                        }
+                    }
+                }
             } catch (e: Exception) {
-                // Keep the periodic task alive; a transient native read failure
-                // simply leaves the previously cached counters in place.
+                LogBus.w(id.display, "WireGuard statistics read failed: ${e.javaClass.simpleName}")
             }
-        }, 1L, 1L, TimeUnit.SECONDS)
+        }, 500L, 500L, TimeUnit.MILLISECONDS)
+    }
+
+    private fun teardownStale() {
+        val b = backend ?: return
+        val t = tunnel ?: return
+        runCatching { withoutStoppingService { b.setState(t, Tunnel.State.DOWN, null) } }
+        statsTask?.cancel(false)
+    }
+
+    private fun logConfigSummary(request: EngineRequest, config: Config) {
+        val allowed = request.profile.fields.entries
+            .filter { it.key.contains("AllowedIPs", ignoreCase = true) }
+            .map { it.value }
+        val dns = request.profile.fields.entries
+            .filter { it.key.contains("DNS", ignoreCase = true) }
+            .map { it.value }
+        val hasDefaultRoute = allowed.any { it.contains("0.0.0.0/0") || it.contains("::/0") }
+        val hasDns = dns.isNotEmpty()
+        val endpointCount = request.profile.fields.keys.count { it.contains("Endpoint", ignoreCase = true) }
+        LogBus.i(
+            id.display,
+            "WireGuard config: ${config.peers.size} peer(s), defaultRoute=$hasDefaultRoute, " +
+                "dnsConfigured=$hasDns, endpoints=$endpointCount, " +
+                "includedApps=${request.plan.allowedApplications.size}, excludedApps=${request.plan.disallowedApplications.size}"
+        )
     }
 
     /**

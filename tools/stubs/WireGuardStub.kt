@@ -33,6 +33,11 @@ interface Tunnel {
 }
 
 class Statistics {
+    data class PeerStats(val rxBytes: Long, val txBytes: Long, val latestHandshakeEpochMillis: Long)
     fun totalRx(): Long = 0L
     fun totalTx(): Long = 0L
+    fun peers(): Array<Key> = emptyArray()
+    fun peer(key: Key): PeerStats? = null
 }
+
+class Key
