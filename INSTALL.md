@@ -10,7 +10,7 @@
 
 ## Install from a release
 
-1. Download the APK matching your device ABI from [release v0.1.3](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.3) (includes WireGuard support, the main-thread fix and handshake verification). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
+1. Download the APK matching your device ABI from [release v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4) (includes WireGuard support, handshake verification and diagnostic-log export). `app-universal-debug.apk` works on all supported ABIs and is already signed with AGP's debug key; `arm64-v8a` is correct for most modern phones. The `*-release-unsigned.apk` files are optimized but unsigned.
 2. Verify the download: `sha256sum -c SHA256SUMS.txt`.
 3. The debug APKs are installable as-is. If you want to use an optimized release APK, sign it locally with your own key (the CI release is unsigned until `SIGNING_*` secrets are configured):
    ```
@@ -56,7 +56,7 @@ Or run the `Build optional libbox engine` GitHub Actions workflow, download its 
 3. Open **Configurations** and check the detected protocol, validation notes and assigned engine.
 4. Optional: set **App routing**, **DNS settings**, and **Advanced network** before connecting.
 5. Tap **Connect**. Android will show the VPN permission dialog once; accept it. The status stays "Starting / Handshaking" until a real handshake through the upstream server succeeds. Only then does the dashboard show **Connected**.
-6. Use **Monitoring** for live speeds and **Diagnostics** for the redacted log and reachability checks.
+6. Use **Monitoring** for live speeds and **Diagnostics** for the redacted log and reachability checks. To send a log for troubleshooting, tap **Save redacted logs to Documents**. On Android 10+ it creates `/storage/emulated/0/Documents/BpakVPN-diagnostics-<timestamp>.txt` directly; Android 6–9 opens the system save dialog, where you can choose Documents. No broad storage permission is requested. Upload the `.txt` file here. The report includes up to 500 recent log entries and connection state; it never includes the raw profile or private keys, but may include the VPN server hostname/IP.
 
 ## Always-on VPN / kill switch
 
@@ -84,5 +84,6 @@ its key. No account, telemetry or cloud state exists.
   - تنظیمات **App routing** روی حالت پیشفرض (`ALL`) باشد؛ اگر اپلیکیشنی را `exclude` کرده باشید ترافیکش از VPN رد نمیشود.
   - لاگ **Diagnostics** را نگاه کنید: عبارت `WireGuard config:` تعداد peerها، وجود default route و DNS را چاپ میکند، و `handshake confirmed` / `handshake timed out` نتیجه را مشخص میکند.
   - همچنان هیچ تست دستگاه/سرور واقعی در این مخزن انجام نشده؛ اگر همه موارد بالا درست بود، لطفاً لاگ Diagnostics و مشخصات سرور (بدون کلید خصوصی) را بفرستید.
+- **Need to share logs for troubleshooting** — open **Diagnostics → Save redacted logs to Documents**, then attach the new `BpakVPN-diagnostics-*.txt` file. The report may include the VPN server hostname/IP, but not raw configuration or private keys. Files in Documents remain there until you delete them; clearing the in-app log buffer does not delete exported files.
 - **Connection times out** — check **Diagnostics → Run checks** for TCP reachability and validation errors.
 - **Websites work but QUIC/video calls do not** — the bundled engine relays TCP + DNS only (see `docs/LIMITATIONS.md`).

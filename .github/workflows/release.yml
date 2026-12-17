@@ -84,7 +84,9 @@ jobs:
             echo "## Notes"
             echo
             echo "- Release signing: ${{ steps.signing.outputs.available == 'true' && 'GitHub Secrets keystore' || 'UNSIGNED (secrets not configured)' }}"
-            echo "- The official WireGuard tunnel AAR 1.0.20250531 is bundled; wg.conf profiles are selectable. Backend/DNS work runs off the main thread and CONNECTED is withheld until a real peer handshake is observed (fixes fake connected state). It has not been integration-tested on hardware."
+            echo "- The official WireGuard tunnel AAR 1.0.20250531 is bundled; wg.conf profiles are selectable. Backend/DNS work runs off the main thread and CONNECTED is withheld until a real peer handshake is observed (fixes fake connected state)."
+            echo "- Diagnostics can save a redacted report to Documents. It includes the recent in-memory logs and connection state but not raw profiles or private keys; it may include the VPN server hostname/IP. This is a user-initiated local export (no upload or storage permission)."
+            echo "- VPN functionality has not been integration-tested on a real device or peer."
             echo "- The optional sing-box/libbox engine is not bundled; see docs/INSTALL.md."
             echo "- VPN functionality requires user-provided configurations and has not been verified on physical hardware in CI."
           } > RELEASE_NOTES.md

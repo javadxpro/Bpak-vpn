@@ -29,6 +29,12 @@ object LogBus {
     @Synchronized
     fun snapshot(): List<String> = entries.toList()
 
+    @Synchronized
+    fun clear() {
+        entries.clear()
+        notifyListeners()
+    }
+
     fun addListener(listener: () -> Unit) { listeners.add(listener) }
     fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
     private fun notifyListeners() { listeners.forEach { runCatching { it() } } }

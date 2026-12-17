@@ -26,8 +26,9 @@ sing-box-only wrapper.
 - **Single `VpnService`**: Kotlin/libbox routes, DNS, per-app include/exclude, MTU, IPv6,
   LAN bypass, network-change monitoring, timeouts, automatic reconnect,
   foreground notification, Always-on/boot support and connection history.
-- **Security**: AES-256-GCM Android Keystore vault, no backups, redacted logs,
-  no telemetry/analytics/ads, no hardcoded credentials, pinned dependencies.
+- **Security**: AES-256-GCM Android Keystore vault, no backups, redacted
+  user-exportable diagnostic logs, no telemetry/analytics/ads, no hardcoded
+  credentials, pinned dependencies.
 - **CI**: PR validation, debug APK + tests + checksum artifact, signed release
   with GitHub Release, and a source-built optional libbox AAR workflow.
 
@@ -37,15 +38,17 @@ connections.
 
 ## Download
 
-Release [v0.1.3](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.3) contains
+Release [v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4) contains
 `app-universal-debug.apk` (installable, AGP debug-signed), per-ABI debug APKs,
-unsigned release APKs, and `SHA256SUMS*.txt` checksums. It includes the
-bundled WireGuard engine, the main-thread DNS fix, and handshake-gated
-connection state. [v0.1.2](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.2)
-still reported "Connected" before a peer handshake; [v0.1.1](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1)
-had `NetworkOnMainThreadException`; [v0.1.0](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0)
-had no WireGuard engine. To install a release APK
-you must first sign it locally or configure the `SIGNING_*` GitHub Secrets.
+unsigned release APKs, and `SHA256SUMS*.txt` checksums. It adds a **Save redacted
+logs to Documents** action to Diagnostics. Android 10+ writes the report to
+`/storage/emulated/0/Documents/` without requesting broad storage permission;
+older Android versions use the system document picker. Reports contain recent
+logs and connection state, not raw profiles or private keys, but can include
+the VPN server hostname/IP. [v0.1.3](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.3)
+added handshake-gated connection state; older releases are described in the
+release history. To install an optimized release APK you must first sign it
+locally or configure the `SIGNING_*` GitHub Secrets.
 
 ## Verification status
 

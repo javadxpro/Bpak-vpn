@@ -15,8 +15,8 @@
 | 5 | Dedicated WireGuard/Xray/IKEv2/Psiphon/DNS-tunnel engines; OpenVPN/OpenConnect/Tailscale/Tor libbox endpoints | **Partially done** — bundled official WireGuard tunnel engine (v0.1.1) + libbox adapter + pinned upstream build tags + raw-JSON endpoints; Xray/IKEv2/Psiphon/DNS-tunnel engines still not integrated | `WireGuardEngine.kt`, `PROTOCOL_MATRIX.md`, `LIMITATIONS.md`, `tools/build-libbox.sh` |
 | 6 | Unified configuration management (file/clipboard/QR/URL/subscription/manual, groups, edit, duplicate, export, history) | Done | `ConfigParser.kt`, `Repository.kt`, `Screens.kt`, `QrScannerActivity.kt` |
 | 7 | Split tunnelling + network controls | Done | `AppRoutingScreen`, `RoutePlanner`, service builder |
-| 8 | Monitoring, diagnostics, 13 screens, light/dark | Done | `Screens.kt`, `Screens2.kt`, `Widgets.kt` |
-| 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done | `SecureStore.kt`, `Redaction.kt`, manifest |
+| 8 | Monitoring, diagnostics, 13 screens, live log and Documents export | Done in v0.1.4 (user-initiated, redacted report; Android 10+ MediaStore, older versions SAF) | `Screens2.kt`, `MainActivity.kt`, `Widgets.kt` |
+| 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done; exported diagnostics are explicit, omit raw profile/private keys, and may include server hostname/IP | `SecureStore.kt`, `Redaction.kt`, manifest |
 | 9 | Automated unit tests | Done (41 passing) | `VerifyMain.kt`, `TEST_RESULTS.md` |
 | 9 | Instrumented / controlled-server integration tests | **Not done** | highest priority next milestone |
 | 10 | GitHub Actions PR / debug / release / optional libbox build | Done — current v0.1.3 PR runs `49968525281` / `49969368594`, debug `49968513431` / `49969364663`, release `49968528172` / `49969407336` all PASS (earlier v0.1.2 runs `49946325327`, `49946317371`, `49946359627`; v0.1.1 `49941434677`, `49941429270`, `49941451416`; v0.1.0 `49762420225`, `49762407909`, `49762554283`) | `.github/workflows/` |

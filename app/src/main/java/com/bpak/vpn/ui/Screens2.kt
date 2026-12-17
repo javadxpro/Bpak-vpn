@@ -298,21 +298,42 @@ object DiagnosticsScreen : ScreenFactory {
                 }
             }
         })
+        fun buildDiagnosticReport(): String {
+            val snapshot = StateBus.get()
+            @Suppress("DEPRECATION")
+            val appVersion = runCatching {
+                activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
+            }.getOrNull() ?: "unknown"
+            return buildString {
+                append("Bpak VPN diagnostic report\n")
+                append("App version: ${Redaction.redact(appVersion)}\n")
+                append("Android API: ${android.os.Build.VERSION.SDK_INT}\n")
+                append("State: ${snapshot.state}\n")
+                append("Profile: ${Redaction.redact(snapshot.profileName.ifBlank { "<none>" })}\n")
+                append("Protocol: ${Redaction.redact(snapshot.protocol.ifBlank { "<none>" })}\n")
+                append("Engine: ${Redaction.redact(snapshot.engine?.display ?: "<none>")}\n")
+                append("Server: ${Redaction.redact(Redaction.safeServer(snapshot.server))}\n")
+                append("Traffic: rx=${snapshot.downBytes} bytes, tx=${snapshot.upBytes} bytes\n")
+                append("Last error: ${Redaction.redact(snapshot.lastError.ifBlank { "none" })}\n")
+                append("Saved profiles: ${Container.profiles.list().size}\n")
+                append("Installed engines: ${EngineRegistry.buildAll(activity).keys.joinToString { it.display }}\n")
+                append("Logs (up to 500 recent entries; redacted):\n")
+                LogBus.snapshot().forEach { append(Redaction.redact(it)).append('\n') }
+                append("\nProfile contents, private keys, and credentials are not included.\n")
+                append("This report may include the VPN server hostname or IP address.\n")
+            }
+        }
+        root.addView(activity.primaryButton("Save redacted logs to Documents") {
+            activity.saveDiagnosticReport(buildDiagnosticReport())
+        })
         root.addView(activity.row(
-            activity.secondaryButton("Export redacted report") {
-                val report = buildString {
-                    append("Bpak VPN diagnostic report\n")
-                    append("Profiles: ${Container.profiles.list().size}\n")
-                    append("Engines: ${EngineRegistry.buildAll(activity).keys.joinToString { it.display }}\n")
-                    append("State: ${StateBus.get()}\n")
-                    append("Logs:\n")
-                    LogBus.snapshot().forEach { append(it).append('\n') }
-                }
-                activity.shareText(report)
+            activity.secondaryButton("Share redacted report") {
+                activity.shareText(buildDiagnosticReport())
             },
             activity.secondaryButton("Clear logs") {
-                LogBus.log("diagnostics", "Log view cleared by user (ring buffer retained in memory)")
-                activity.toast("Logs are kept in memory only; cleared on app restart")
+                LogBus.clear()
+                LogBus.log("diagnostics", "In-memory log buffer cleared by user")
+                activity.toast("In-memory log buffer cleared; exported Documents files are not deleted")
             }
         ))
         root.addView(activity.section("Live log (redacted)"))
@@ -385,7 +406,9 @@ object SettingsScreen : ScreenFactory {
         root.addView(activity.section("Privacy"))
         root.addView(activity.body(
             "No telemetry, analytics, crash upload or advertising. Configurations are encrypted with an " +
-                "Android Keystore key and excluded from backups. Logs are redacted and held in memory only.", 12f, true
+                "Android Keystore key and excluded from backups. Logs are redacted and kept in memory unless " +
+                "you explicitly export them. A saved report can include the VPN server hostname/IP and " +
+                "connection diagnostics, but never the raw profile or private keys.", 12f, true
         ))
         root.addView(activity.row(
             activity.secondaryButton("Clear connection history") {
@@ -407,7 +430,7 @@ object AboutScreen : ScreenFactory {
     override fun create(activity: MainActivity): View {
         val root = activity.screenContainer()
         root.addView(activity.heading("Bpak VPN", 22f))
-        root.addView(activity.body("Version 0.1.0 · Unified multi-protocol VPN client", 13f, true))
+        root.addView(activity.body("Version 0.1.4 · Unified multi-protocol VPN client", 13f, true))
         val card = activity.card()
         card.addView(activity.section("Architecture"))
         card.addView(activity.body(

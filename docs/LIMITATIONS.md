@@ -20,6 +20,7 @@
 - **No IPv6 leak guarantee.** IPv6 is disabled by default; enabling it installs a default v6 route but was never leak-tested.
 - **No traffic integrity verification.** There is no packet-capture test proving that traffic cannot escape the tunnel during network transitions, Doze or app restart.
 - Logs are redacted heuristically. Users should still avoid pasting configurations into bug reports.
+- **Diagnostic export is opt-in and persists.** The app keeps up to 500 redacted log lines in memory; Diagnostics can explicitly save them with connection state to the public Documents folder. The report omits raw profiles and private keys but may include the VPN server hostname/IP. It is not automatically uploaded or deleted; users should review and remove the file when finished.
 
 ## Platform / compatibility
 
@@ -32,7 +33,7 @@
 ## Release / CI
 
 - GitHub Actions artifact upload is currently blocked by an account-wide storage quota; APKs are published as GitHub Release assets instead.
-- Release APKs in `v0.1.3` (and `v0.1.2` / `v0.1.1` / `v0.1.0`) are **unsigned** because `SIGNING_*` GitHub Secrets were not configured. Sign them locally (see `INSTALL.md`) or configure the secrets. Debug APKs are signed with AGP's debug key and are installable.
+- Release APKs in `v0.1.4` (and `v0.1.3` / `v0.1.2` / `v0.1.1` / `v0.1.0`) are **unsigned** because `SIGNING_*` GitHub Secrets were not configured. Sign them locally (see `INSTALL.md`) or configure the secrets. Debug APKs are signed with AGP's debug key and are installable.
 
 ## Verification gap (highest priority)
 

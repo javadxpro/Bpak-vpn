@@ -1,11 +1,16 @@
 package com.bpak.vpn.ui
 
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
@@ -23,6 +28,7 @@ class MainActivity : Activity() {
         private const val REQ_VPN_PERMISSION = 1001
         private const val REQ_OPEN_DOCUMENT = 1002
         private const val REQ_QR_SCAN = 1003
+        private const val REQ_SAVE_DIAGNOSTIC_LOGS = 1004
         const val EXTRA_SCREEN = "screen"
     }
 
@@ -31,6 +37,7 @@ class MainActivity : Activity() {
     private lateinit var statusView: TextView
     private var currentScreen = "home"
     private var pendingProfileId = ""
+    private var pendingDiagnosticLogExport: String? = null
     private val navButtons = LinkedHashMap<String, Button>()
     private val stateListener: (VpnSnapshot) -> Unit = { updateStatus(it) }
 
@@ -183,6 +190,68 @@ class MainActivity : Activity() {
     fun import(text: String, source: String, group: String = "Default"): ParseResult =
         Container.profiles.importText(text, source, group)
 
+    /**
+     * Saves a redacted diagnostic report directly to Documents on Android 10+
+     * using MediaStore (no broad storage permission). Older Android versions
+     * use the system document picker so the user can choose the Documents folder.
+     */
+    fun saveDiagnosticReport(report: String) {
+        val safeReport = Redaction.redact(report)
+        val timestamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS", java.util.Locale.US)
+            .format(java.util.Date())
+        val fileName = "BpakVPN-diagnostics-$timestamp.txt"
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                saveReportToDocuments(fileName, safeReport)
+                LogBus.i("diagnostics", "Redacted diagnostic report saved to Documents/$fileName")
+                toast("Saved to /storage/emulated/0/Documents/$fileName")
+                return
+            } catch (e: Exception) {
+                LogBus.w("diagnostics", "MediaStore save failed (${e.javaClass.simpleName}); opening document picker")
+                toast("Could not save directly; choose Documents in the file picker")
+            }
+        }
+
+        pendingDiagnosticLogExport = safeReport
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, fileName)
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_SAVE_DIAGNOSTIC_LOGS)
+        } catch (e: Exception) {
+            pendingDiagnosticLogExport = null
+            LogBus.e("diagnostics", "Could not open document picker: ${e.javaClass.simpleName}")
+            toast("Could not save the log; no file picker is available")
+        }
+    }
+
+    private fun saveReportToDocuments(fileName: String, report: String) {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = contentResolver.insert(MediaStore.Files.getContentUri("external"), values)
+            ?: throw IllegalStateException("Could not create a Documents entry")
+        try {
+            val output = contentResolver.openOutputStream(uri, "w")
+                ?: throw IllegalStateException("Could not open the diagnostic file")
+            output.use { stream -> stream.write(report.toByteArray(Charsets.UTF_8)) }
+            val published = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            if (contentResolver.update(uri, published, null, null) <= 0) {
+                throw IllegalStateException("Could not publish the diagnostic file")
+            }
+        } catch (e: Exception) {
+            runCatching { contentResolver.delete(uri, null, null) }
+            throw e
+        }
+    }
+
     fun openFile() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -242,6 +311,25 @@ class MainActivity : Activity() {
                     val result = import(scanned, "qr")
                     toast("Imported ${result.profiles.size} configuration(s) from QR code")
                     refresh()
+                }
+            }
+            REQ_SAVE_DIAGNOSTIC_LOGS -> {
+                val report = pendingDiagnosticLogExport
+                pendingDiagnosticLogExport = null
+                val uri = data?.data
+                if (resultCode == RESULT_OK && report != null && uri != null) {
+                    try {
+                        val output = contentResolver.openOutputStream(uri, "w")
+                            ?: throw IllegalStateException("Could not open the selected file")
+                        output.use { stream -> stream.write(report.toByteArray(Charsets.UTF_8)) }
+                        LogBus.i("diagnostics", "Redacted diagnostic report saved using the document picker")
+                        toast("Diagnostic log saved. You can now attach the .txt file")
+                    } catch (e: Exception) {
+                        LogBus.e("diagnostics", "Document picker save failed: ${e.javaClass.simpleName}")
+                        toast("Could not write the diagnostic log")
+                    }
+                } else if (resultCode != RESULT_CANCELED) {
+                    toast("Diagnostic log was not saved")
                 }
             }
         }
