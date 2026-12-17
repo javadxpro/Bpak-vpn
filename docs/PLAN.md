@@ -19,8 +19,8 @@
 | 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done | `SecureStore.kt`, `Redaction.kt`, manifest |
 | 9 | Automated unit tests | Done (41 passing) | `VerifyMain.kt`, `TEST_RESULTS.md` |
 | 9 | Instrumented / controlled-server integration tests | **Not done** | highest priority next milestone |
-| 10 | GitHub Actions PR / debug / release / optional libbox build | Done — final PR run `49762420225`, debug run `49762407909`, release run `49762554283` all PASS | `.github/workflows/` |
-| 10 | Signed release APKs, SHA-256, release notes, GitHub Release | Done for unsigned release (signing secrets not configured); debug APKs signed by AGP; checksums + notes published in release `v0.1.0` | `release.yml`, release `v0.1.0` |
+| 10 | GitHub Actions PR / debug / release / optional libbox build | Done — v0.1.1 PR run `49941434677`, debug run `49941429270`, release run `49941451416` all PASS (earlier v0.1.0 runs `49762420225`, `49762407909`, `49762554283`) | `.github/workflows/` |
+| 10 | Signed release APKs, SHA-256, release notes, GitHub Release | Done for unsigned releases (signing secrets not configured); debug APKs signed by AGP; checksums + notes published in release `v0.1.1` (and earlier `v0.1.0`) | `release.yml`, release `v0.1.1` |
 
 ## Next milestones (in priority order)
 

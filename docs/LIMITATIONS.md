@@ -32,7 +32,7 @@
 ## Release / CI
 
 - GitHub Actions artifact upload is currently blocked by an account-wide storage quota; APKs are published as GitHub Release assets instead.
-- Release APKs are **unsigned** because `SIGNING_*` GitHub Secrets were not configured. Sign them locally (see `INSTALL.md`) or configure the secrets. Debug APKs are signed with AGP's debug key and are installable.
+- Release APKs in `v0.1.1` (and `v0.1.0`) are **unsigned** because `SIGNING_*` GitHub Secrets were not configured. Sign them locally (see `INSTALL.md`) or configure the secrets. Debug APKs are signed with AGP's debug key and are installable.
 
 ## Verification gap (highest priority)
 

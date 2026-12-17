@@ -80,10 +80,12 @@ application without an Android SDK. Full instructions: [INSTALL.md](INSTALL.md).
 ## Honest status
 
 Implemented + Compiled + Unit-tested: parsing, detection, validation, engine
-selection, routing, lifecycle, packet/DNS codecs, redaction, storage. The whole
-Android app is type-checked. **Not** integration-tested against a real VPN
-server, **not** installed on an emulator, **not** verified on physical Android
-hardware. A green build is not proof that a tunnel works. Do not treat the
+selection (including the bundled WireGuard engine), routing, lifecycle,
+packet/DNS codecs, redaction, storage. The whole Android app is type-checked
+(with local stubs for the WireGuard AAR), and the real AAR is compiled in CI.
+**Not** integration-tested against a real VPN server, **not** installed on an
+emulator, **not** verified on physical Android hardware; the WireGuard adapter
+in particular has never been started on a device. A green build is not proof that a tunnel works. Do not treat the
 kill switch or DNS/IPv6 leak behaviour as a security guarantee until the
 packet-capture tests in `docs/PLAN.md` are complete.
 

@@ -28,39 +28,58 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | `tools/validate.py` source/security checks | PASS (run as part of `verify.sh`) |
 | Android resource/manifest validity | PASS — `aapt2 compile`, `aapt2 link` and `aapt2 dump badging` on the source app manifest/resources (API 35 stubs). `tools:node="remove"` is processed by AGP's manifest merger in CI, not by `aapt2`. |
 | Gradle `assembleDebug` locally | NOT RUN (no Android SDK / JDK 17 / Gradle in sandbox) |
-| Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see CI section below) |
+| Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see v0.1.1 section below) |
 | APK produced locally | NO |
-| APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.0` |
+| APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.1` (and the earlier `v0.1.0`) |
 
 Unit test coverage (41 tests): JSON codec, Base64, protocol detection for 12+ URI schemes, sing-box/V2Ray/Clash/.ovpn/wg.conf detection, VLESS/VMess/SS/SIP002/OpenVPN/WireGuard parsing, unknown-field preservation on export, validation errors, base64/plain subscriptions and diffing, engine selection + explicit pin + unsupported transport warnings, include/exclude split tunnelling, IPv4/IPv6 route plans, LAN-bypass CIDR subtraction, CIDR validation, connection lifecycle, permission denial, handshake timeout, exponential-backoff reconnect, engine-crash retry exhaustion, IPv4/IPv6 TCP/UDP packet checksums, DNS response construction, secret redaction, fingerprint stability, sing-box config generation/merge, profile and settings serialization round trips, REALITY/XTLS engine gating, raw-document-only endpoint selection, MASQUE unsupported status, Hysteria/Naive config generation, and selection of the bundled WireGuard tunnel engine (including the unsupported case when it is absent).
 
 ### CI verification (observed)
 
-All three workflows were executed on the final commit `4d3e83209b1892f7e26b01fea4828017f08c82fc` (release tag `v0.1.0`).
+#### v0.1.1 — WireGuard integration (current)
+
+All three workflows passed on commit `6527342d6ebdc9269fc2a0ce3822edcd1b7b8649`
+(tag `v0.1.1`, PR #1). This is the first CI run that resolves and compiles the
+real `com.wireguard.android:tunnel:1.0.20250531` AAR; local type-checking uses
+stubs because the sandbox cannot download Maven Central artifacts.
 
 | Workflow | Run ID | Result | What ran |
 | --- | --- | --- | --- |
-| Pull request validation | `49762420225` (PR #1, final commit) | **PASS** | source/dependency pins, `:core:dependencies`, `:core:verification` (40/40), `:app:lintDebug`, `:app:compileDebugKotlin`, security checks, `:app:assembleDebug` |
-| Debug build | `49762407909` (final commit) | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleDebug`, SHA-256 checksums, release assets |
-| Release build | `49762554283` (final commit / tag `v0.1.0`) | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleRelease`, SHA-256 checksums, release notes, GitHub Release publish |
+| Pull request validation | `49941434677` | **PASS** | source/dependency pins, `:core:dependencies`, `:core:verification` (41 tests), `:app:lintDebug`, `:app:compileDebugKotlin`, security checks, `:app:assembleDebug` |
+| Debug build | `49941429270` | **PASS** | `tools/validate.py`, `:core:verification` + `:app:assembleDebug`, SHA-256 checksums, debug APKs published as release assets |
+| Release build | `49941451416` | **PASS** | `tools/validate.py`, `:core:verification`, `:app:assembleRelease`, SHA-256 checksums, release notes, GitHub Release publish |
+
+The 13 release assets are at
+<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.1>: five debug APKs,
+five `*-release-unsigned.apk` files, `SHA256SUMS-debug.txt`, `SHA256SUMS.txt`
+and `RELEASE_NOTES.md`. The release target was corrected to
+`arena/fda821a2-bpak-vpn` and the prerelease flag removed. Its notes state that
+the WireGuard AAR is bundled but not integration-tested on hardware.
+
+#### v0.1.0 — initial release (superseded)
+
+All three workflows passed on commit `4d3e83209b1892f7e26b01fea4828017f08c82fc`
+(tag `v0.1.0`).
+
+| Workflow | Run ID | Result | What ran |
+| --- | --- | --- | --- |
+| Pull request validation | `49762420225` | **PASS** | source/dependency pins, `:core:dependencies`, `:core:verification` (40/40), `:app:lintDebug`, `:app:compileDebugKotlin`, security checks, `:app:assembleDebug` |
+| Debug build | `49762407909` | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleDebug`, SHA-256 checksums, release assets |
+| Release build | `49762554283` | **PASS** | `tools/validate.py`, 40 unit tests, `:app:assembleRelease`, SHA-256 checksums, release notes, GitHub Release publish |
 | Debug build (earlier) | `49760208183`, `49758881625`, `49757986790` | PASS | earlier successful builds on the same source tree |
 | Release build (earlier) | `49760209577`, `49758877408` | PASS | earlier successful release builds |
 | Pull request validation (earlier) | `49761235853` | PASS | validation on the pre-docs commit |
 
-`actions/upload-artifact@v4` failed in several runs with
+`actions/upload-artifact@v4` failed in several v0.1.0 runs with
 `Artifact storage quota has been hit`; this is an account-wide GitHub Actions
 quota, not a build failure. The upload steps are `continue-on-error` and the
-authoritative APKs are published as GitHub Release assets at
-<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.0>. The release
-contains `app-arm64-v8a-debug.apk`, `app-armeabi-v7a-debug.apk`,
-`app-universal-debug.apk`, `app-x86-debug.apk`, `app-x86_64-debug.apk`,
-matching `*-release-unsigned.apk` files, `SHA256SUMS.txt` (release APKs),
-`SHA256SUMS-debug.txt` (debug APKs) and `RELEASE_NOTES.md`.
+authoritative APKs are published as GitHub Release assets.
 
-Release signing secrets were not configured, so the `*-release-unsigned.apk`
-files are **not installable** until signed locally. The `*-debug.apk` files are
-signed by AGP's auto-generated debug key and are installable, but have not been
-installed or exercised on a device in this repository.
+Release signing secrets were not configured for either tag, so the
+`*-release-unsigned.apk` files are **not installable** until signed locally.
+The `*-debug.apk` files are signed by AGP's auto-generated debug key and are
+installable, but have not been installed or exercised on a device in this
+repository.
 
 ### Not tested
 
