@@ -28,15 +28,45 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | `tools/validate.py` source/security checks | PASS (run as part of `verify.sh`) |
 | Android resource/manifest validity | PASS — `aapt2 compile`, `aapt2 link` and `aapt2 dump badging` on the source app manifest/resources (API 35 stubs). `tools:node="remove"` is processed by AGP's manifest merger in CI, not by `aapt2`. |
 | Gradle `assembleDebug` locally | NOT RUN (no Android SDK / JDK 17 / Gradle in sandbox) |
-| Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see v0.1.3 section below) |
+| Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see v0.1.4 section below) |
 | APK produced locally | NO |
-| APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.3` (and the earlier `v0.1.2` / `v0.1.1` / `v0.1.0`) |
+| APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.4` (and earlier tags) |
 
 Unit test coverage (41 tests): JSON codec, Base64, protocol detection for 12+ URI schemes, sing-box/V2Ray/Clash/.ovpn/wg.conf detection, VLESS/VMess/SS/SIP002/OpenVPN/WireGuard parsing, unknown-field preservation on export, validation errors, base64/plain subscriptions and diffing, engine selection + explicit pin + unsupported transport warnings, include/exclude split tunnelling, IPv4/IPv6 route plans, LAN-bypass CIDR subtraction, CIDR validation, connection lifecycle, permission denial, handshake timeout, exponential-backoff reconnect, engine-crash retry exhaustion, IPv4/IPv6 TCP/UDP packet checksums, DNS response construction, secret redaction, fingerprint stability, sing-box config generation/merge, profile and settings serialization round trips, REALITY/XTLS engine gating, raw-document-only endpoint selection, MASQUE unsupported status, Hysteria/Naive config generation, and selection of the bundled WireGuard tunnel engine (including the unsupported case when it is absent).
 
 ### CI verification (observed)
 
-#### v0.1.3 — handshake-gated connection state (current)
+#### v0.1.4 — redacted diagnostic export (current)
+
+The three workflows passed on app commit `7b37da5a6f88f71fb998b8f2df8b71728829bb29`
+(tag `v0.1.4`, PR #1). Diagnostics now has **Save redacted logs to Documents**:
+Android 10+ uses `MediaStore` with `RELATIVE_PATH=Documents` and no broad storage
+permission; Android 6–9 falls back to the system document picker. The report
+contains the last 500 in-memory log entries, connection state, app/API version,
+traffic counters and installed engines. It does not add the raw profile; secret
+redaction within the logs is best-effort. Review before sharing, as the report
+may include the VPN server hostname/IP. Export is user-initiated and never
+uploaded by the app. The `Clear logs` action now actually clears the
+in-memory ring buffer; files previously exported to Documents remain there.
+
+The local post-change run of `tools/verify.sh` passed 41/41 tests and type-checked
+the Android 35 MediaStore/SAF code. `aapt2` reported package
+`com.bpak.vpn`, versionCode `5`, versionName `0.1.4`. No physical-device write
+or document-picker interaction has been run, so storage behavior remains
+source/build-verified only.
+
+| Workflow | Run ID | Result | What ran |
+| --- | --- | --- | --- |
+| Pull request validation | `50134348004` | **PASS** | dependency/pin validation, `:core:verification` (41 tests), app lint/compile, security checks and `:app:assembleDebug` |
+| Debug build | `50134335925` | **PASS** | source validation, tests, `:app:assembleDebug`, checksums and debug APK publishing |
+| Release build | `50134344801` | **PASS** | source validation, tests, `:app:assembleRelease`, checksums and GitHub Release publishing |
+
+Release [v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4)
+has 13 assets (five debug APKs, five unsigned release APKs, two checksum
+files and `RELEASE_NOTES.md`); target is `arena/fda821a2-bpak-vpn` and
+`isPrerelease=false`.
+
+#### v0.1.3 — handshake-gated connection state (superseded by v0.1.4)
 
 All three workflows passed on the v0.1.3 app commit
 `f274fe36042a862ed110a84ad63b59566fb805b9` (tag `v0.1.3`, PR #1). This release
@@ -80,7 +110,7 @@ superseded because it still reported `Connected` before a peer handshake,
 producing the "connects but no internet" symptom when the endpoint/key/UDP path
 was wrong.
 
-#### v0.1.1 — WireGuard integration (superseded by v0.1.2 / v0.1.3)
+#### v0.1.1 — WireGuard integration (superseded by v0.1.2 / v0.1.3 / v0.1.4)
 
 All three workflows passed on commit `6527342d6ebdc9269fc2a0ce3822edcd1b7b8649`
 (tag `v0.1.1`, PR #1). This is the first CI run that resolves and compiles the
@@ -133,6 +163,7 @@ repository.
 | DNS over HTTPS / DoT against a live resolver | Not integration-tested | Requires network access from a device |
 | libbox engine start / `checkConfig` / TUN hand-off | Not integration-tested | AAR is not bundled; reflection API is unverified on device |
 | WireGuard `GoBackend.setState(UP)` / TUN establishment / UDP socket protection / real peer handshake | Not integration-tested | Real AAR is compiled in CI; v0.1.3 gates `CONNECTED` on statistics but no device/peer test has been run in this repository |
+| Diagnostic report writing to `/storage/emulated/0/Documents` / legacy SAF picker | Not runtime-tested | Source is type-checked and CI-built; no physical device/emulator is available here |
 | Always-on VPN, boot restore, Doze, Wi-Fi↔mobile migration, process termination | Not verified | Requires physical device and long-running observation |
 | ARM64 / ARMv7 / x86 APK installation | Not verified | No device/emulator |
 | Kill switch effectiveness and DNS/IPv6 leak protection | **Not claimed** | Requires packet-capture tests on hardware |
@@ -147,7 +178,8 @@ WireGuard adapter is now bundled and selectable, and both the v0.1.2 main-thread
 DNS fix and the v0.1.3 handshake gating are verified only by source review,
 local type-checking and green CI builds; it has **not** been started on a device,
 connected to a peer, or shown to carry traffic. A `Connected` label remains an
-application state, not proof that web traffic flows. No VPN data path
-has been integration-tested or verified on physical Android hardware in this
+application state, not proof that web traffic flows. The v0.1.4 Documents export is likewise compile-verified but not exercised
+against Android's MediaStore or file picker on a device. No VPN data path has
+been integration-tested or verified on physical Android hardware in this
 repository. The final objective ("verifiably functional on a
 device") therefore remains open and is listed as the top item in `LIMITATIONS.md`.

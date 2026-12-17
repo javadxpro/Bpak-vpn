@@ -16,11 +16,11 @@
 | 6 | Unified configuration management (file/clipboard/QR/URL/subscription/manual, groups, edit, duplicate, export, history) | Done | `ConfigParser.kt`, `Repository.kt`, `Screens.kt`, `QrScannerActivity.kt` |
 | 7 | Split tunnelling + network controls | Done | `AppRoutingScreen`, `RoutePlanner`, service builder |
 | 8 | Monitoring, diagnostics, 13 screens, live log and Documents export | Done in v0.1.4 (user-initiated, redacted report; Android 10+ MediaStore, older versions SAF) | `Screens2.kt`, `MainActivity.kt`, `Widgets.kt` |
-| 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done; exported diagnostics are explicit, omit raw profile/private keys, and may include server hostname/IP | `SecureStore.kt`, `Redaction.kt`, manifest |
+| 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done; exported diagnostics are explicit, do not add the raw profile, use best-effort secret redaction, and may include server hostname/IP | `SecureStore.kt`, `Redaction.kt`, manifest |
 | 9 | Automated unit tests | Done (41 passing) | `VerifyMain.kt`, `TEST_RESULTS.md` |
 | 9 | Instrumented / controlled-server integration tests | **Not done** | highest priority next milestone |
-| 10 | GitHub Actions PR / debug / release / optional libbox build | Done — current v0.1.3 PR runs `49968525281` / `49969368594`, debug `49968513431` / `49969364663`, release `49968528172` / `49969407336` all PASS (earlier v0.1.2 runs `49946325327`, `49946317371`, `49946359627`; v0.1.1 `49941434677`, `49941429270`, `49941451416`; v0.1.0 `49762420225`, `49762407909`, `49762554283`) | `.github/workflows/` |
-| 10 | Signed release APKs, SHA-256, release notes, GitHub Release | Done for unsigned releases (signing secrets not configured); debug APKs signed by AGP; checksums + notes published in release `v0.1.3` (and earlier `v0.1.2` / `v0.1.1` / `v0.1.0`) | `release.yml`, release `v0.1.3` |
+| 10 | GitHub Actions PR / debug / release / optional libbox build | Done — v0.1.4 PR `50134348004`, debug `50134335925`, release `50134344801` all PASS (earlier v0.1.3 PR `49968525281` / `49969368594`, debug `49968513431` / `49969364663`, release `49968528172` / `49969407336`) | `.github/workflows/` |
+| 10 | Signed release APKs, SHA-256, release notes, GitHub Release | Done for unsigned releases (signing secrets not configured); debug APKs signed by AGP; checksums + notes published in release `v0.1.4` (and earlier `v0.1.3` / `v0.1.2` / `v0.1.1` / `v0.1.0`) | `release.yml`, release `v0.1.4` |
 
 ## Next milestones (in priority order)
 

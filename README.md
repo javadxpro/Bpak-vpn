@@ -44,8 +44,9 @@ unsigned release APKs, and `SHA256SUMS*.txt` checksums. It adds a **Save redacte
 logs to Documents** action to Diagnostics. Android 10+ writes the report to
 `/storage/emulated/0/Documents/` without requesting broad storage permission;
 older Android versions use the system document picker. Reports contain recent
-logs and connection state, not raw profiles or private keys, but can include
-the VPN server hostname/IP. [v0.1.3](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.3)
+logs and connection state, not the raw profile; credential redaction is
+best-effort. Review the file before sharing: it can include the VPN server
+hostname/IP. [v0.1.3](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.3)
 added handshake-gated connection state; older releases are described in the
 release history. To install an optimized release APK you must first sign it
 locally or configure the `SIGNING_*` GitHub Secrets.

@@ -56,7 +56,7 @@ Or run the `Build optional libbox engine` GitHub Actions workflow, download its 
 3. Open **Configurations** and check the detected protocol, validation notes and assigned engine.
 4. Optional: set **App routing**, **DNS settings**, and **Advanced network** before connecting.
 5. Tap **Connect**. Android will show the VPN permission dialog once; accept it. The status stays "Starting / Handshaking" until a real handshake through the upstream server succeeds. Only then does the dashboard show **Connected**.
-6. Use **Monitoring** for live speeds and **Diagnostics** for the redacted log and reachability checks. To send a log for troubleshooting, tap **Save redacted logs to Documents**. On Android 10+ it creates `/storage/emulated/0/Documents/BpakVPN-diagnostics-<timestamp>.txt` directly; Android 6–9 opens the system save dialog, where you can choose Documents. No broad storage permission is requested. Upload the `.txt` file here. The report includes up to 500 recent log entries and connection state; it never includes the raw profile or private keys, but may include the VPN server hostname/IP.
+6. Use **Monitoring** for live speeds and **Diagnostics** for the redacted log and reachability checks. To send a log for troubleshooting, tap **Save redacted logs to Documents**. On Android 10+ it creates `/storage/emulated/0/Documents/BpakVPN-diagnostics-<timestamp>.txt` directly; Android 6–9 opens the system save dialog, where you can choose Documents. No broad storage permission is requested. Upload the `.txt` file here. The report includes up to 500 recent log entries and connection state. The raw profile is not added, and credential redaction is best-effort; review the file before sharing because it may include the VPN server hostname/IP.
 
 ## Always-on VPN / kill switch
 
@@ -84,6 +84,6 @@ its key. No account, telemetry or cloud state exists.
   - تنظیمات **App routing** روی حالت پیشفرض (`ALL`) باشد؛ اگر اپلیکیشنی را `exclude` کرده باشید ترافیکش از VPN رد نمیشود.
   - لاگ **Diagnostics** را نگاه کنید: عبارت `WireGuard config:` تعداد peerها، وجود default route و DNS را چاپ میکند، و `handshake confirmed` / `handshake timed out` نتیجه را مشخص میکند.
   - همچنان هیچ تست دستگاه/سرور واقعی در این مخزن انجام نشده؛ اگر همه موارد بالا درست بود، لطفاً لاگ Diagnostics و مشخصات سرور (بدون کلید خصوصی) را بفرستید.
-- **Need to share logs for troubleshooting** — open **Diagnostics → Save redacted logs to Documents**, then attach the new `BpakVPN-diagnostics-*.txt` file. The report may include the VPN server hostname/IP, but not raw configuration or private keys. Files in Documents remain there until you delete them; clearing the in-app log buffer does not delete exported files.
+- **Need to share logs for troubleshooting** — open **Diagnostics → Save redacted logs to Documents**, then attach the new `BpakVPN-diagnostics-*.txt` file. The raw profile is not added, and secrets are redacted heuristically; review the report before sharing because it may include the VPN server hostname/IP. Files in Documents remain there until you delete them; clearing the in-app log buffer does not delete exported files.
 - **Connection times out** — check **Diagnostics → Run checks** for TCP reachability and validation errors.
 - **Websites work but QUIC/video calls do not** — the bundled engine relays TCP + DNS only (see `docs/LIMITATIONS.md`).

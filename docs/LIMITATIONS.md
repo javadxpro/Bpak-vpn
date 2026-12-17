@@ -20,7 +20,7 @@
 - **No IPv6 leak guarantee.** IPv6 is disabled by default; enabling it installs a default v6 route but was never leak-tested.
 - **No traffic integrity verification.** There is no packet-capture test proving that traffic cannot escape the tunnel during network transitions, Doze or app restart.
 - Logs are redacted heuristically. Users should still avoid pasting configurations into bug reports.
-- **Diagnostic export is opt-in and persists.** The app keeps up to 500 redacted log lines in memory; Diagnostics can explicitly save them with connection state to the public Documents folder. The report omits raw profiles and private keys but may include the VPN server hostname/IP. It is not automatically uploaded or deleted; users should review and remove the file when finished.
+- **Diagnostic export is opt-in and persists.** The app keeps up to 500 redacted log lines in memory; Diagnostics can explicitly save them with connection state to the public Documents folder. The report does not add the raw profile, but log-secret redaction is best-effort; it may include the VPN server hostname/IP. Users should review it before sharing. It is not automatically uploaded or deleted; users should remove the file when finished.
 
 ## Platform / compatibility
 

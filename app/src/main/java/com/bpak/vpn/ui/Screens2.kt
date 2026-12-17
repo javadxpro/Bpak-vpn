@@ -319,7 +319,7 @@ object DiagnosticsScreen : ScreenFactory {
                 append("Installed engines: ${EngineRegistry.buildAll(activity).keys.joinToString { it.display }}\n")
                 append("Logs (up to 500 recent entries; redacted):\n")
                 LogBus.snapshot().forEach { append(Redaction.redact(it)).append('\n') }
-                append("\nProfile contents, private keys, and credentials are not included.\n")
+                append("\nRaw profile contents are not included. Secret redaction is best-effort; review before sharing.\n")
                 append("This report may include the VPN server hostname or IP address.\n")
             }
         }
@@ -407,8 +407,8 @@ object SettingsScreen : ScreenFactory {
         root.addView(activity.body(
             "No telemetry, analytics, crash upload or advertising. Configurations are encrypted with an " +
                 "Android Keystore key and excluded from backups. Logs are redacted and kept in memory unless " +
-                "you explicitly export them. A saved report can include the VPN server hostname/IP and " +
-                "connection diagnostics, but never the raw profile or private keys.", 12f, true
+                "you explicitly export them. A report can include the server hostname/IP; raw profiles are " +
+                "not added, and credential redaction is best-effort. Review it before sharing.", 12f, true
         ))
         root.addView(activity.row(
             activity.secondaryButton("Clear connection history") {
