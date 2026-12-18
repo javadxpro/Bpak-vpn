@@ -15,28 +15,38 @@ this workspace; nothing is extrapolated from a successful compilation.
 
 ## What actually ran
 
-### Local verification (this workspace)
+### Local verification (current workspace)
 
 Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 
 | Check | Result |
 | --- | --- |
 | `:core` Kotlin compilation | PASS — 0 errors |
-| `:core` unit suite | **PASS — 41 / 41** |
-| Android app type-check against Android 35 stubs | PASS — 0 errors (deprecation warnings for `android.hardware.Camera` only). WireGuard classes are represented by local type-check stubs in `tools/stubs/`; the real AAR is compiled only in CI. |
-| Real WireGuard AAR compilation locally | NOT RUN — Maven Central artifact is not downloadable in this sandbox; verified in CI |
-| `tools/validate.py` source/security checks | PASS (run as part of `verify.sh`) |
-| Android resource/manifest validity | PASS — `aapt2 compile`, `aapt2 link` and `aapt2 dump badging` on the source app manifest/resources (API 35 stubs). `tools:node="remove"` is processed by AGP's manifest merger in CI, not by `aapt2`. |
-| Gradle `assembleDebug` locally | NOT RUN (no Android SDK / JDK 17 / Gradle in sandbox) |
-| Gradle `assembleDebug` / `assembleRelease` in CI | **PASS** (see v0.1.4 section below) |
+| `:core` unit suite | **PASS — 51 / 51** |
+| Android app type-check against Android 35 stubs | PASS — 0 errors; deprecation warnings for `android.hardware.Camera` only. WireGuard classes are represented by local type-check stubs in `tools/stubs/`; reflection-based libbox code type-checks without validating the generated AAR API. |
+| Real WireGuard AAR compilation locally | NOT RUN — the sandbox verification uses local stubs; historical v0.1.4 CI compiled the real dependency |
+| libbox AAR build / generated API validation | NOT RUN — no AAR has been built in this workspace; the current branch's CI build configuration is unverified |
+| `tools/validate.py` source/security checks | PASS — 0 errors and 0 warnings |
+| Android resource/manifest validity with aapt2 | NOT RUN as part of this current `tools/verify.sh` run |
+| Gradle `assembleDebug` / `assembleRelease` on this branch | NOT RUN — no Gradle/APK build in this workspace |
 | APK produced locally | NO |
-| APK produced in CI | YES — 5 debug APKs + 5 unsigned release APKs + universal variants, attached to release `v0.1.4` (and earlier tags) |
+| APK produced in CI | Historical v0.1.4 runs produced debug and unsigned release APKs; no current-branch APK build is recorded |
 
-Unit test coverage (41 tests): JSON codec, Base64, protocol detection for 12+ URI schemes, sing-box/V2Ray/Clash/.ovpn/wg.conf detection, VLESS/VMess/SS/SIP002/OpenVPN/WireGuard parsing, unknown-field preservation on export, validation errors, base64/plain subscriptions and diffing, engine selection + explicit pin + unsupported transport warnings, include/exclude split tunnelling, IPv4/IPv6 route plans, LAN-bypass CIDR subtraction, CIDR validation, connection lifecycle, permission denial, handshake timeout, exponential-backoff reconnect, engine-crash retry exhaustion, IPv4/IPv6 TCP/UDP packet checksums, DNS response construction, secret redaction, fingerprint stability, sing-box config generation/merge, profile and settings serialization round trips, REALITY/XTLS engine gating, raw-document-only endpoint selection, MASQUE unsupported status, Hysteria/Naive config generation, and selection of the bundled WireGuard tunnel engine (including the unsupported case when it is absent).
+Unit test coverage (51 tests): JSON/Base64 codecs; protocol detection and
+parsing for targeted URI/document formats; OpenVPN multiple remotes, inline
+TLS materials and external-file rejection; Hysteria/Naive/SOCKS conversion;
+limited V2Ray single-outbound conversion and rejection of routing/mKCP cases;
+unknown-field preservation; validation; subscriptions; engine selection and
+explicit pins; split-tunnel route planning; connection lifecycle/retry; packet
+checksums and DNS responses; redaction/fingerprints; sing-box config
+build/merge; serialization; REALITY/XTLS gating; raw-document-only endpoint
+selection; MASQUE rejection; and WireGuard engine selection. Tests do not
+exercise generated libbox configuration against a real AAR or connect to a
+server.
 
-### CI verification (observed)
+### Historical CI verification (observed)
 
-#### v0.1.4 — redacted diagnostic export (current)
+#### v0.1.4 — latest verified public release; predates libbox
 
 The final three workflows passed on app commit `98aec7587dd69a7445727562545a8b70344fd965`
 (tag `v0.1.4`, PR #1). The MediaStore writer explicitly targets Android's
@@ -51,10 +61,11 @@ may include the VPN server hostname/IP. Export is user-initiated and never
 uploaded by the app. The `Clear logs` action now actually clears the
 in-memory ring buffer; files previously exported to Documents remain there.
 
-The local post-change run of `tools/verify.sh` passed 41/41 tests and type-checked
-the Android 35 MediaStore/SAF code. `aapt2` reported package
-`com.bpak.vpn`, versionCode `5`, versionName `0.1.4`. No physical-device write
-or document-picker interaction has been run, so storage behavior remains
+At the v0.1.4 source revision, the local post-change run of `tools/verify.sh`
+passed 41/41 tests and type-checked the Android 35 MediaStore/SAF code. `aapt2`
+reported package `com.bpak.vpn`, versionCode `5`, versionName `0.1.4`. Those are
+historical v0.1.4 results, not a build of the current branch. No physical-device
+write or document-picker interaction has been run, so storage behavior remains
 source/build-verified only.
 
 | Workflow | Run ID | Result | What ran |
@@ -163,8 +174,8 @@ repository.
 | Real connection through a SOCKS5/HTTP/SS/Trojan/VLESS server | Not integration-tested | No controlled test server or Android emulator available in the sandbox |
 | TUN TCP state machine under real browser traffic | Not integration-tested | Requires an Android device/emulator |
 | DNS over HTTPS / DoT against a live resolver | Not integration-tested | Requires network access from a device |
-| libbox engine start / `checkConfig` / TUN hand-off | Not integration-tested | AAR is not bundled; reflection API is unverified on device |
-| WireGuard `GoBackend.setState(UP)` / TUN establishment / UDP socket protection / real peer handshake | Not integration-tested | Real AAR is compiled in CI; v0.1.3 gates `CONNECTED` on statistics but no device/peer test has been run in this repository |
+| libbox engine start / `checkConfig` / TUN hand-off | Not integration-tested | No current-branch AAR/APK build is recorded; generated API and Android runtime behavior are unverified |
+| WireGuard `GoBackend.setState(UP)` / TUN establishment / UDP socket protection / real peer handshake | Not integration-tested | Real AAR was compiled in historical CI; v0.1.3 gates `CONNECTED` on statistics but no device/peer test has been run in this repository |
 | Diagnostic report writing to `/storage/emulated/0/Documents` / legacy SAF picker | Not runtime-tested | Source is type-checked and CI-built; no physical device/emulator is available here |
 | Always-on VPN, boot restore, Doze, Wi-Fi↔mobile migration, process termination | Not verified | Requires physical device and long-running observation |
 | ARM64 / ARMv7 / x86 APK installation | Not verified | No device/emulator |
@@ -173,15 +184,16 @@ repository.
 
 ## Honest summary
 
-A compiled APK is **not** proof of VPN functionality. The pure logic of this
-project is unit-tested, the whole application is type-checked (with local stubs
-for the WireGuard AAR), and both debug and release APKs compile in CI. The
-WireGuard adapter is now bundled and selectable, and both the v0.1.2 main-thread
-DNS fix and the v0.1.3 handshake gating are verified only by source review,
-local type-checking and green CI builds; it has **not** been started on a device,
-connected to a peer, or shown to carry traffic. A `Connected` label remains an
-application state, not proof that web traffic flows. The v0.1.4 Documents export is likewise compile-verified but not exercised
-against Android's MediaStore or file picker on a device. No VPN data path has
-been integration-tested or verified on physical Android hardware in this
-repository. The final objective ("verifiably functional on a
-device") therefore remains open and is listed as the top item in `LIMITATIONS.md`.
+A compiled APK is **not** proof of VPN functionality. The current workspace
+passes 51/51 pure-JVM tests and Android source type-checking (using local
+WireGuard stubs); current-branch Gradle/APK and libbox AAR builds have not been
+run. Historical v0.1.4 CI runs produced debug and release APKs with the real
+WireGuard AAR, but that adapter has not been started on a device, connected to a
+peer, or shown to carry traffic. The v0.1.2 main-thread DNS fix, v0.1.3
+handshake gating and v0.1.4 Documents export have source/build evidence only;
+the export has not been exercised against Android's MediaStore or picker on a
+device. A `Connected` label remains an application state, not proof that web
+traffic flows. No VPN data path has been integration-tested or verified on
+physical Android hardware in this repository. The final objective ("verifiably
+functional on a device") therefore remains open and is listed as the top item
+in `LIMITATIONS.md`.

@@ -16,7 +16,7 @@ jobs:
   release:
     name: Signed release APKs + GitHub Release
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v5
         with:
@@ -28,7 +28,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: ./.github/actions/setup-android
+      - uses: ./.github/actions/build-libbox
 
       - name: Source validation
         run: python3 tools/validate.py
@@ -71,6 +71,10 @@ jobs:
           sha256sum *.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd ..
+          cp licenses/SOURCE_CODE.md dist/SOURCE_CODE.md
+          cp licenses/GPL-3.0.txt dist/GPL-3.0.txt
+          cp licenses/SAGER.NET-SING-BOX-GPL-3.0.txt dist/SAGER.NET-SING-BOX-GPL-3.0.txt
+          cp NOTICE dist/NOTICE.txt
           {
             echo "# Bpak VPN ${GITHUB_REF_NAME}"
             echo
@@ -84,10 +88,11 @@ jobs:
             echo "## Notes"
             echo
             echo "- Release signing: ${{ steps.signing.outputs.available == 'true' && 'GitHub Secrets keystore' || 'UNSIGNED (secrets not configured)' }}"
-            echo "- The official WireGuard tunnel AAR 1.0.20250531 is bundled; wg.conf profiles are selectable. Backend/DNS work runs off the main thread and CONNECTED is withheld until a real peer handshake is observed (fixes fake connected state)."
+            echo "- The official WireGuard tunnel AAR 1.0.20250531 and GPL-3.0 sing-box/libbox AAR are bundled; libbox is built from pinned source at v1.14.9. WireGuard backend/DNS work runs off the main thread and CONNECTED is withheld until a real peer handshake is observed."
             echo "- Diagnostics can save a redacted report to Documents. It includes recent in-memory logs and connection state but does not add the raw profile; credential redaction is best-effort, so review before sharing. It may include the VPN server hostname/IP. This is a user-initiated local export (no upload or storage permission)."
+            echo "- The GPL-3.0 full license and corresponding-source build instructions are attached as GPL-3.0.txt, SOURCE_CODE.md, and NOTICE.txt."
+            echo "- This build enables protocols supported by the pinned sing-box release; it does not include separate Xray, IKEv2, AmneziaWG, Psiphon, or DNS-tunnel cores. See docs/PROTOCOL_MATRIX.md for exact scope."
             echo "- VPN functionality has not been integration-tested on a real device or peer."
-            echo "- The optional sing-box/libbox engine is not bundled; see docs/INSTALL.md."
             echo "- VPN functionality requires user-provided configurations and has not been verified on physical hardware in CI."
           } > RELEASE_NOTES.md
 
@@ -101,6 +106,10 @@ jobs:
           path: |
             dist/*.apk
             dist/SHA256SUMS.txt
+            dist/SOURCE_CODE.md
+            dist/GPL-3.0.txt
+            dist/SAGER.NET-SING-BOX-GPL-3.0.txt
+            dist/NOTICE.txt
             RELEASE_NOTES.md
           if-no-files-found: error
 
@@ -111,12 +120,12 @@ jobs:
         run: |
           TAG="$GITHUB_REF_NAME"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt RELEASE_NOTES.md --clobber
+            gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt dist/SOURCE_CODE.md dist/GPL-3.0.txt dist/SAGER.NET-SING-BOX-GPL-3.0.txt dist/NOTICE.txt RELEASE_NOTES.md --clobber
             gh release edit "$TAG" --notes "$(cat RELEASE_NOTES.md)"
           else
             gh release create "$TAG" \
               --target "$GITHUB_SHA" \
               --title "Bpak VPN $TAG" \
               --notes-file RELEASE_NOTES.md \
-              dist/*.apk dist/SHA256SUMS.txt RELEASE_NOTES.md
+              dist/*.apk dist/SHA256SUMS.txt dist/SOURCE_CODE.md dist/GPL-3.0.txt dist/SAGER.NET-SING-BOX-GPL-3.0.txt dist/NOTICE.txt RELEASE_NOTES.md
           fi

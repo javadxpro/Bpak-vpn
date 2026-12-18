@@ -12,7 +12,7 @@ jobs:
   validate:
     name: Source, dependency and unit-test validation
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v5
         with:
@@ -24,7 +24,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: ./.github/actions/setup-android
+      - uses: ./.github/actions/build-libbox
 
       - name: Validate source tree and dependency pins
         run: python3 tools/validate.py

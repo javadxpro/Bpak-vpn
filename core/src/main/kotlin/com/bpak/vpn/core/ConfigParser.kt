@@ -34,6 +34,7 @@ object ProtocolDetector {
                 val outbounds = json.get("outbounds")?.asArray() ?: emptyList()
                 val isSingBox = outbounds.any { it.get("type") != null } ||
                     json.get("inbounds")?.asArray()?.any { it.get("type") != null } == true ||
+                    json.get("endpoints")?.asArray()?.any { it.get("type") != null } == true ||
                     json.get("dns")?.get("servers") != null
                 return Detection(
                     if (isSingBox) ConfigFormat.SING_BOX_JSON else ConfigFormat.V2RAY_JSON,
@@ -182,6 +183,7 @@ object ConfigParser {
             "ws", "websocket" -> TransportKind.WEBSOCKET
             "grpc" -> TransportKind.GRPC
             "http", "h2", "http2" -> TransportKind.HTTP2
+            "httpupgrade", "http-upgrade" -> TransportKind.HTTP_UPGRADE
             "quic" -> TransportKind.QUIC
             "xhttp" -> TransportKind.XHTTP
             "reality" -> TransportKind.REALITY
@@ -196,9 +198,15 @@ object ConfigParser {
             earlyData = q["ed"]?.toIntOrNull() ?: 0,
             mode = q["mode"] ?: ""
         )
+        val passwordFromQuery = q["password"] ?: q["auth"] ?: q["auth_str"] ?: q["token"]
+        val passwordFromUserInfo = when (protocol) {
+            // These share-link schemes encode a single password before `@`, not user:password.
+            Protocol.TROJAN, Protocol.HYSTERIA, Protocol.HYSTERIA2, Protocol.ANYTLS -> user
+            else -> ""
+        }
         val credentials = Credentials(
             username = user,
-            password = pass,
+            password = pass.ifBlank { passwordFromQuery ?: passwordFromUserInfo },
             uuid = q["uuid"] ?: user,
             privateKey = q["private_key"] ?: q["privatekey"] ?: "",
             publicKey = q["public_key"] ?: q["publickey"] ?: "",
@@ -213,7 +221,19 @@ object ConfigParser {
             tls = tls,
             transport = transport,
             fields = q + mapOf("userinfo" to u.userInfo, "path" to u.path),
-            unsupportedFields = q.keys.filter { it in setOf("pbk", "sid", "fp", "flow", "serviceName", "ed", "mode", "mux", "seed", "keepalive") }.toSet()
+            unsupportedFields = buildSet {
+                q.keys.filterTo(this) { it in setOf("mux", "seed", "keepalive") }
+                if (q.containsKey("mode") && transportKind == TransportKind.XHTTP) add("mode")
+                if (q.containsKey("plugin") && protocol in setOf(Protocol.SHADOWSOCKS, Protocol.SHADOWSOCKS_2022)) add("plugin")
+                if (q.containsKey("obfs") && protocol !in setOf(Protocol.HYSTERIA, Protocol.HYSTERIA2)) add("obfs")
+                if ((q.containsKey("obfs-password") || q.containsKey("obfsPassword")) && protocol != Protocol.HYSTERIA2) add("obfs-password")
+                if (q.containsKey("flow") && protocol != Protocol.VLESS) add("flow")
+                if ((q.containsKey("pbk") || q.containsKey("sid")) && protocol != Protocol.VLESS) add("reality")
+                if (q.containsKey("serviceName") && transportKind != TransportKind.GRPC) add("serviceName")
+                if (q.containsKey("ed") && transportKind != TransportKind.WEBSOCKET) add("ed")
+                if (q.containsKey("cert") && protocol != Protocol.OPENVPN) add("cert")
+                if (q.containsKey("alpn") && !tls.enabled) add("alpn")
+            }
         )
         return p
     }
@@ -271,7 +291,7 @@ object ConfigParser {
                 serviceName = json.string("path") ?: ""
             ),
             fields = q,
-            unsupportedFields = setOf("scy", "v")
+            unsupportedFields = emptySet()
         )
     }
 
@@ -342,9 +362,13 @@ object ConfigParser {
             protocol = detection.protocol, format = detection.format, fields = fields,
             raw = text, source = source, createdAt = now, updatedAt = now
         )
-        val issues = Validator.validate(profile) + ValidationIssue(
-            "engine", "Full documents are passed verbatim to an engine; the bundled engine cannot interpret them.", Severity.WARNING
-        )
+        val engineNote = when (detection.format) {
+            ConfigFormat.SING_BOX_JSON -> "Raw sing-box JSON is passed to libbox; connection still depends on valid options and Android integration."
+            ConfigFormat.V2RAY_JSON -> "V2Ray/Xray JSON conversion is limited to a single supported proxy outbound without custom routing; unsupported documents remain preserved."
+            ConfigFormat.CLASH_YAML -> "Clash YAML is preserved, but no Clash-to-sing-box converter is enabled in this build."
+            else -> "This document is preserved and requires a compatible engine."
+        }
+        val issues = Validator.validate(profile) + ValidationIssue("engine", engineNote, Severity.WARNING)
         return ParseResult(listOf(profile), issues, detection.format, detection.protocol)
     }
 
@@ -355,7 +379,7 @@ object ConfigParser {
         for (line in text.lines()) {
             val t = line.trim()
             if (t.startsWith("<") && t.endsWith(">") && !t.startsWith("</")) {
-                val key = t.removePrefix("<").removeSuffix(">")
+                val key = t.removePrefix("<").removeSuffix(">").lowercase()
                 currentBlock = StringBuilder()
                 inlineBlocks[key] = ""
                 continue
@@ -368,20 +392,34 @@ object ConfigParser {
             if (currentBlock != null) { currentBlock.append(t).append('\n'); continue }
             if (t.isEmpty() || t.startsWith("#") || t.startsWith(";")) continue
             val parts = t.split(Regex("\\s+"), limit = 2)
-            fields[parts[0]] = parts.getOrElse(1) { "" }
+            val key = parts[0].lowercase()
+            val value = parts.getOrElse(1) { "" }
+            if (key.equals("remote", ignoreCase = true)) {
+                val index = fields.keys.count { it.startsWith("remote.") }
+                fields["remote.$index"] = value
+                fields.putIfAbsent("remote", value)
+            } else {
+                fields[key] = value
+            }
         }
-        val remote = (fields["remote"] ?: "").split(Regex("\\s+"))
+        val firstRemote = fields["remote.0"] ?: fields["remote"] ?: ""
+        val remote = firstRemote.split(Regex("\\s+")).filter { it.isNotBlank() }
         val server = remote.getOrElse(0) { "" }
         val port = remote.getOrElse(1) { "1194" }.toIntOrNull() ?: 1194
+        val authLines = inlineBlocks["auth-user-pass"]?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val id = "p" + Encoding.sha256Hex(text).take(16)
         val profile = VpnProfile(
-            id = id, name = fields["remote"]?.let { "OpenVPN · $it" } ?: "OpenVPN profile",
+            id = id, name = firstRemote.takeIf { it.isNotBlank() }?.let { "OpenVPN · $it" } ?: "OpenVPN profile",
             group = group, protocol = Protocol.OPENVPN, format = ConfigFormat.OVPN,
             server = server, serverPort = port,
-            credentials = Credentials(username = fields["auth-user-pass"] ?: "", extras = inlineBlocks),
-            tls = TlsOptions(enabled = fields.containsKey("tls-client") || inlineBlocks.containsKey("ca")),
-            transport = TransportOptions(kind = if ((fields["proto"] ?: "udp").contains("tcp")) TransportKind.TCP else TransportKind.TCP),
-            fields = fields, unsupportedFields = inlineBlocks.keys.toSet(),
+            credentials = Credentials(
+                username = authLines.getOrNull(0) ?: "",
+                password = authLines.getOrNull(1) ?: "",
+                extras = inlineBlocks
+            ),
+            tls = TlsOptions(enabled = fields.containsKey("tls-client") || fields.containsKey("client") || inlineBlocks.containsKey("ca")),
+            transport = TransportOptions(kind = TransportKind.TCP),
+            fields = fields, unsupportedFields = emptySet(),
             raw = text, source = source, createdAt = now, updatedAt = now
         )
         return ParseResult(listOf(profile), Validator.validate(profile), ConfigFormat.OVPN, Protocol.OPENVPN)

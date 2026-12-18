@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the OPTIONAL sing-box libbox.aar from pinned upstream sources.
-# Uses the exact gomobile command / build tags from
-# cmd/internal/build_libbox/main.go at the pinned tag (v1.14.9).
+# Uses the upstream gomobile bind shape and Android shared tags from
+# cmd/internal/build_libbox/main.go at v1.14.9, plus `with_grpc` to enable the
+# optional gRPC transport (which upstream's default Android tag set omits).
 #
 # Requires: Go 1.26.x, JDK 17, Android SDK + NDK 28.0.13004108, git.
 # The resulting AAR is not committed; place it in app/libs/ and rebuild the app.
@@ -13,8 +14,9 @@ GOMOBILE_VERSION="${GOMOBILE_VERSION:-v0.1.12}"
 NDK="${ANDROID_NDK_HOME:-${ANDROID_HOME:-}/ndk/28.0.13004108}"
 WORK="${LIBBOX_WORKDIR:-${ROOT}/.toolchain/libbox-src}"
 
-# Exact sharedTags from cmd/internal/build_libbox/main.go @ v1.14.9
-TAGS="with_gvisor,with_quic,with_wireguard,with_utls,with_naive_outbound,with_clash_api,with_usbip,with_openvpn,with_openconnect,badlinkname,tfogo_checklinkname0,with_tailscale,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird"
+# Android sharedTags from cmd/internal/build_libbox/main.go @ v1.14.9, plus
+# with_grpc: the pinned core gates the gRPC V2Ray transport behind this tag.
+TAGS="with_gvisor,with_quic,with_wireguard,with_utls,with_naive_outbound,with_clash_api,with_usbip,with_openvpn,with_openconnect,with_grpc,badlinkname,tfogo_checklinkname0,with_tailscale,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird"
 
 if ! command -v go >/dev/null 2>&1; then echo "Go is required" >&2; exit 2; fi
 if [[ ! -d "$NDK" ]]; then echo "Android NDK not found at $NDK" >&2; exit 2; fi

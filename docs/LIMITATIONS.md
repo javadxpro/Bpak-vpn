@@ -3,11 +3,11 @@
 ## Functional
 
 1. **The bundled engine is TCP + DNS only.** It terminates TCP flows and answers DNS from the virtual TUN resolver. Non-DNS UDP (QUIC/HTTP3, VoIP, games, NTP) is dropped and counted. No UDP relay, no full congestion control, no TCP retransmission logic (the kernel stack on the device retransmits).
-2. **No REALITY, XTLS Vision, gRPC, XHTTP or QUIC in the bundled engine.** Those profiles are refused with an explicit diagnostic rather than silently misconnected; they require libbox or Xray.
+2. **The bundled Kotlin engine has no REALITY, XTLS Vision, gRPC, XHTTP or QUIC transport.** Some mapped REALITY/Vision/gRPC/QUIC configurations target libbox, but the current branch's source-build/APK packaging has not been verified and v0.1.4 does not include libbox. The pinned sing-box v1.14.9 does not support XHTTP; Xray is not integrated.
 3. **Shadowsocks 2022 is not implemented** in the bundled engine (identity-PSK handling); standard AEAD methods (`aes-128-gcm`, `aes-256-gcm`, `chacha20-ietf-poly1305` on API 28+) are.
-4. **libbox.aar is not bundled.** Build it from the pinned upstream commit (`tools/build-libbox.sh` / CI workflow). Until then, VMess, Hysteria/Hysteria2, TUIC, AnyTLS, SSH, NaiveProxy, OpenVPN endpoints and sing-box JSON cannot be connected. The adapter is reflection-based and has not been integration-tested. **WireGuard no longer depends on libbox**: the official AAR is bundled (see item 10).
-5. **No separate dedicated engines** for IKEv2/IPsec, Psiphon, DNS tunnels, MASQUE or AmneziaWG; configs are imported/preserved for some of these, but no connection is possible. OpenVPN, OpenConnect, Tailscale and Tor exist as **endpoints inside sing-box `v1.14.9`**, but only through a raw sing-box JSON document in the optional libbox AAR; there is no share-URI converter. Tor additionally requires an external Tor executable supplied by the user. MASQUE and IKEv2 are absent from the pinned stable release.
-6. **V2Ray/Xray JSON and Clash YAML** are detected and preserved but not converted to a usable configuration.
+4. **No libbox AAR is checked into this repository or included in the verified v0.1.4 release.** This branch configures PR/debug/release workflows and `tools/build-libbox.sh` to source-build the pinned AAR, but no successful current-branch AAR/APK build is recorded. Until a build is verified and packaged, VMess, Hysteria/Hysteria2, TUIC, AnyTLS, SSH, NaiveProxy, converted OpenVPN profiles and sing-box JSON cannot be used from this branch's APK. The adapter is reflection-based; its generated runtime API and device behavior are unverified. **WireGuard is separate** and its AAR was bundled in v0.1.4 (see item 10).
+5. **No separate dedicated engines** for IKEv2/IPsec, Psiphon, DNS tunnels, MASQUE or AmneziaWG. OpenVPN, OpenConnect, Tailscale and Tor exist as endpoints in sing-box `v1.14.9`, but this branch's libbox AAR build is not verified. OpenConnect/Tailscale/Tor require raw sing-box JSON; a limited set of inline-material `.ovpn` profiles is converted to an OpenVPN endpoint, while OpenVPN share URIs and unsupported/external-file profiles are refused. Tor additionally needs a user-supplied Tor executable. MASQUE and IKEv2 are absent from the pinned stable release.
+6. **V2Ray/Xray JSON conversion is limited.** A single supported outbound and a subset of transport/TLS fields are converted to sing-box; routing rules, multiple proxy outbounds, mKCP, XHTTP and other unsupported features are rejected rather than silently dropped. Clash YAML is detected and preserved but not converted.
 7. **LAN bypass with IPv6 enabled** installs `::/0` without subtracting IPv6 ULA/link-local ranges. IPv4 LAN bypass uses exact CIDR subtraction.
 8. **Packet loss** is not measurable from `VpnService` without an active probe stream; the dashboard shows dropped UDP packets instead.
 9. **QR camera scanning** uses the deprecated `android.hardware.Camera` API; some Android 14+ devices may restrict it. Importing a QR image is supported as a fallback.
@@ -24,7 +24,7 @@
 
 ## Platform / compatibility
 
-- `minSdk 23`, `targetSdk 35`. ARM64/ARMv7/x86/x86_64 splits are produced by Gradle. The bundled WireGuard AAR supplies `libwg-go.so` for all four ABIs; optional native engines (e.g. libbox) still require matching ABI libraries.
+- `minSdk 23`, `targetSdk 35`. ARM64/ARMv7/x86/x86_64 splits are configured in Gradle. The verified v0.1.4 WireGuard AAR supplies `libwg-go.so` for all four ABIs; the current branch's libbox build and ABI packaging are not verified.
 - Android 14+ foreground-service `specialUse` type is declared; Play Store review may require justification.
 - `QUERY_ALL_PACKAGES` is declared for split tunnelling; store distribution may require a different approach.
 - Boot-time connection requires the user to enable it and depends on OEM background restrictions.
@@ -32,7 +32,7 @@
 
 ## Release / CI
 
-- GitHub Actions artifact upload is currently blocked by an account-wide storage quota; APKs are published as GitHub Release assets instead.
+- Earlier GitHub Actions runs encountered an account-wide artifact-storage quota and used GitHub Release assets as a fallback. The current branch's CI has not been run, so its artifact-upload status is unknown.
 - Release APKs in `v0.1.4` (and `v0.1.3` / `v0.1.2` / `v0.1.1` / `v0.1.0`) are **unsigned** because `SIGNING_*` GitHub Secrets were not configured. Sign them locally (see `INSTALL.md`) or configure the secrets. Debug APKs are signed with AGP's debug key and are installable.
 
 ## Verification gap (highest priority)

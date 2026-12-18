@@ -4,9 +4,8 @@ package com.bpak.vpn.core
  * Engine capability registry. A protocol is only considered connectable when an
  * *available* engine declares support for it AND for its transport.
  *
- * The bundled engine is compiled into the app. Every other engine must be
- * registered at runtime by the app (e.g. when an optional libbox.aar is present)
- * before it can be selected.
+ * A capability describes what an engine can carry; it is selectable only when
+ * the runtime registry confirms that engine is available in this APK.
  */
 data class EngineCapability(
     val engine: EngineId,
@@ -37,25 +36,25 @@ object EngineCapabilities {
 
     val LIBBOX = EngineCapability(
         engine = EngineId.LIBBOX,
-        bundled = false,
+        bundled = true,
         protocols = setOf(
             Protocol.VLESS, Protocol.VMESS, Protocol.TROJAN, Protocol.SHADOWSOCKS,
             Protocol.SHADOWSOCKS_2022, Protocol.SOCKS5, Protocol.HTTP, Protocol.SSH,
-            Protocol.WIREGUARD, Protocol.HYSTERIA, Protocol.HYSTERIA2, Protocol.TUIC,
-            Protocol.ANYTLS, Protocol.NAIVE, Protocol.OPENVPN, Protocol.SING_BOX_JSON,
-            Protocol.DIRECT, Protocol.HYSTERIA, Protocol.OPENCONNECT,
+            Protocol.HYSTERIA, Protocol.HYSTERIA2, Protocol.TUIC, Protocol.ANYTLS,
+            Protocol.NAIVE, Protocol.OPENVPN, Protocol.SING_BOX_JSON, Protocol.V2RAY_JSON,
+            Protocol.OPENCONNECT,
             Protocol.TAILSCALE, Protocol.TOR
         ),
         transports = setOf(
             TransportKind.TCP, TransportKind.WEBSOCKET, TransportKind.GRPC,
-            TransportKind.HTTP, TransportKind.HTTP2, TransportKind.QUIC,
-            TransportKind.XHTTP, TransportKind.REALITY
+            TransportKind.HTTP, TransportKind.HTTP2, TransportKind.HTTP_UPGRADE,
+            TransportKind.QUIC
         ),
         requiresTlsLibrary = true,
         rawDocumentOnly = setOf(
-            Protocol.OPENVPN, Protocol.OPENCONNECT, Protocol.TAILSCALE, Protocol.TOR
+            Protocol.OPENCONNECT, Protocol.TAILSCALE, Protocol.TOR
         ),
-        note = "sing-box v1.14.9 libbox AAR. Endpoint families require a raw sing-box JSON document; exact feature set depends on build tags."
+        note = "CI is configured to bundle GPL-3.0 sing-box v1.14.9 from source; build and device integration are not yet verified. OpenConnect/Tailscale/Tor require raw sing-box JSON."
     )
 
     val XRAY = EngineCapability(
@@ -96,9 +95,8 @@ object EngineSelector {
      */
     fun select(profile: VpnProfile, available: Set<EngineId>): Selection {
         val candidates = EngineCapabilities.ALL.filter { it.engine in available }
-        // REALITY / XTLS Vision cannot be carried by the bundled engine: if
-        // libbox (or Xray) is absent, report Unsupported rather than connecting
-        // with a dialer that will certainly fail.
+        // REALITY / XTLS Vision require a runtime that implements those TLS
+        // extensions; never let the Kotlin proxy engine claim them.
         val needsAdvancedTls = profile.tls.realityPublicKey.isNotBlank() ||
             profile.fields["security"]?.equals("reality", ignoreCase = true) == true ||
             profile.transport.kind == TransportKind.REALITY ||
@@ -106,7 +104,7 @@ object EngineSelector {
             profile.fields["flow"]?.contains("xtls", ignoreCase = true) == true
         if (needsAdvancedTls && candidates.none { it.engine == EngineId.LIBBOX || it.engine == EngineId.XRAY_CORE }) {
             return Selection.Unsupported(
-                "REALITY/XTLS Vision requires the optional libbox or Xray engine",
+                "REALITY/XTLS Vision requires an available libbox or Xray engine",
                 listOf(EngineId.LIBBOX, EngineId.XRAY_CORE)
             )
         }
@@ -120,25 +118,36 @@ object EngineSelector {
         // WireGuard is UDP-only, but TransportKind has no UDP member and wg.conf
         // carries its own endpoint/AllowedIPs. Its capability therefore declares
         // no share-URI transport and is exempt from the transport-kind check.
-        val usable = candidates.filter { capability ->
-            profile.protocol in capability.protocols &&
-                (profile.transport.kind in capability.transports ||
-                    capability.engine == EngineId.WIREGUARD_TUNNEL ||
-                    profile.protocol in setOf(Protocol.SING_BOX_JSON, Protocol.V2RAY_JSON, Protocol.CLASH_YAML)) &&
-                !(needsAdvancedTls && capability.engine == EngineId.KOTLIN_PROXY) &&
-                !(profile.protocol in capability.rawDocumentOnly && profile.format != ConfigFormat.SING_BOX_JSON)
+        val usable = candidates.filter { capability -> supportsProfile(capability, profile, needsAdvancedTls) }
+        val chosen = if (explicit != null) {
+            if (!supportsProfile(explicit, profile, needsAdvancedTls)) {
+                return Selection.Unsupported(
+                    "Pinned engine '${explicit.engine.display}' cannot carry this profile or its configuration format",
+                    usable.map { it.engine }
+                )
+            }
+            explicit
+        } else {
+            usable.minByOrNull { if (it.bundled) 0 else 1 }
         }
-        val chosen = explicit?.takeIf { capability ->
-            profile.protocol in capability.protocols &&
-                !(needsAdvancedTls && capability.engine == EngineId.KOTLIN_PROXY) &&
-                !(profile.protocol in capability.rawDocumentOnly && profile.format != ConfigFormat.SING_BOX_JSON)
-        } ?: usable.minByOrNull { if (it.bundled) 0 else 1 }
         if (chosen == null) {
             val capable = EngineCapabilities.ALL.filter { profile.protocol in it.protocols }.map { it.engine }
             val reason = when {
                 capable.isEmpty() -> "No engine in the registry implements ${profile.protocol.display}"
                 profile.protocol in EngineCapabilities.LIBBOX.rawDocumentOnly && profile.format != ConfigFormat.SING_BOX_JSON ->
                     "${profile.protocol.display} is supported by libbox only inside a raw sing-box JSON endpoint, not from this share URI"
+                profile.protocol == Protocol.OPENVPN && profile.format !in setOf(ConfigFormat.OVPN, ConfigFormat.SING_BOX_JSON) ->
+                    "OpenVPN share URIs are not self-contained; import a .ovpn profile or raw sing-box JSON"
+                profile.protocol == Protocol.OPENVPN && profile.format == ConfigFormat.OVPN && SingBoxConfig.build(profile) == null ->
+                    "This .ovpn profile uses unsupported directives or external files; inline supported materials and retry, or use a dedicated OpenVPN client"
+                profile.protocol == Protocol.WIREGUARD && profile.format != ConfigFormat.WIREGUARD_CONF ->
+                    "WireGuard share URIs are not self-contained in this build; import a wg.conf file or raw sing-box JSON endpoint"
+                profile.format == ConfigFormat.V2RAY_JSON && SingBoxConfig.build(profile) == null ->
+                    "This V2Ray/Xray JSON uses features outside the supported single-outbound converter; the original document is preserved"
+                profile.unsupportedFields.isNotEmpty() ->
+                    "This profile requires unsupported share-link fields: ${profile.unsupportedFields.sorted().joinToString()}; export is preserved but connection is refused"
+                profile.transport.kind == TransportKind.XHTTP ->
+                    "XHTTP is not supported by pinned sing-box v1.14.9; Xray support is not integrated in this build"
                 profile.transport.kind !in EngineCapabilities.KOTLIN.transports ->
                     "Transport ${profile.transport.kind.name.lowercase()} is not supported by an installed engine"
                 else -> "Protocol ${profile.protocol.display} requires an engine that is not installed: " +
@@ -152,13 +161,31 @@ object EngineSelector {
                 warnings += ValidationIssue("transport", "WebSocket transport is only implemented for VLESS/Trojan in the bundled engine", Severity.WARNING)
             }
             if (profile.tls.realityPublicKey.isNotBlank()) {
-                warnings += ValidationIssue("reality", "REALITY is not supported by the bundled engine", Severity.WARNING)
+                warnings += ValidationIssue("reality", "REALITY is not supported by the Kotlin engine", Severity.WARNING)
             }
             if (profile.protocol == Protocol.VLESS && profile.fields["flow"]?.contains("vision") == true) {
-                warnings += ValidationIssue("flow", "XTLS Vision is not supported by the bundled engine", Severity.WARNING)
+                warnings += ValidationIssue("flow", "XTLS Vision is not supported by the Kotlin engine", Severity.WARNING)
             }
         }
         return Selection.Success(chosen.engine, warnings)
+    }
+
+    private fun supportsProfile(capability: EngineCapability, profile: VpnProfile, needsAdvancedTls: Boolean): Boolean {
+        if (profile.protocol !in capability.protocols) return false
+        if (profile.unsupportedFields.isNotEmpty() && profile.format != ConfigFormat.SING_BOX_JSON) return false
+        if (needsAdvancedTls && capability.engine == EngineId.KOTLIN_PROXY) return false
+        if (profile.format != ConfigFormat.SING_BOX_JSON && profile.protocol in capability.rawDocumentOnly) return false
+        if (profile.protocol == Protocol.OPENVPN && profile.format !in setOf(ConfigFormat.OVPN, ConfigFormat.SING_BOX_JSON)) return false
+        if (profile.protocol == Protocol.WIREGUARD && profile.format != ConfigFormat.WIREGUARD_CONF) return false
+        val document = profile.protocol in setOf(Protocol.SING_BOX_JSON, Protocol.V2RAY_JSON, Protocol.CLASH_YAML)
+        val transportSupported = profile.transport.kind in capability.transports ||
+            document || (capability.engine == EngineId.WIREGUARD_TUNNEL && profile.format == ConfigFormat.WIREGUARD_CONF)
+        if (!transportSupported) return false
+        return when (capability.engine) {
+            EngineId.LIBBOX -> SingBoxConfig.build(profile) != null
+            EngineId.WIREGUARD_TUNNEL -> profile.protocol == Protocol.WIREGUARD && profile.format == ConfigFormat.WIREGUARD_CONF
+            else -> true
+        }
     }
 
     /** Human-readable engine status for the Engine management screen. */
@@ -166,6 +193,7 @@ object EngineSelector {
         val cap = EngineCapabilities.byId(engine) ?: return "Unknown engine"
         return when {
             engine in available -> "Available"
+            engine == EngineId.LIBBOX -> "Not available in this APK — source-build the GPL-3.0 AAR"
             cap.bundled -> "Bundled (not registered)"
             else -> "Not installed — ${cap.note}"
         }

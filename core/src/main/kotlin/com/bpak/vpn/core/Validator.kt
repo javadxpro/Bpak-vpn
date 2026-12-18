@@ -54,19 +54,20 @@ object Validator {
         if (p.tls.enabled && p.tls.sni.isBlank() && p.tls.allowInsecure) {
             issues += ValidationIssue("tls", "TLS without SNI and with certificate verification disabled is unsafe", Severity.WARNING)
         }
-        if (p.transport.kind in setOf(TransportKind.GRPC, TransportKind.XHTTP, TransportKind.QUIC, TransportKind.REALITY)) {
+        if (p.transport.kind in setOf(TransportKind.GRPC, TransportKind.HTTP2, TransportKind.HTTP_UPGRADE, TransportKind.XHTTP, TransportKind.QUIC, TransportKind.REALITY)) {
+            val support = if (p.transport.kind == TransportKind.XHTTP) "not supported by pinned sing-box v1.14.9; requires a separate Xray engine" else "requires the bundled sing-box/libbox engine"
             issues += ValidationIssue(
                 "transport",
-                "${p.transport.kind.name.lowercase()} is not implemented by the bundled Kotlin engine; libbox/Xray is required",
+                "${p.transport.kind.name.lowercase()} $support; it is not implemented by the Kotlin engine",
                 Severity.WARNING
             )
         }
         val flow = p.fields["flow"] ?: ""
         if (flow.contains("vision") || flow.contains("xtls")) {
-            issues += ValidationIssue("flow", "XTLS Vision flow requires Xray-core; it will not work with the bundled engine", Severity.WARNING)
+            issues += ValidationIssue("flow", "XTLS Vision requires a core with VLESS-flow support (libbox/Xray); the Kotlin engine does not implement it", Severity.WARNING)
         }
         if (p.tls.realityPublicKey.isNotBlank()) {
-            issues += ValidationIssue("pbk", "REALITY requires uTLS/REALITY support (Xray/libbox), not available in the bundled engine", Severity.WARNING)
+            issues += ValidationIssue("pbk", "REALITY requires uTLS/REALITY support (available in the pinned libbox core, not the Kotlin engine)", Severity.WARNING)
         }
         issues += unknownFieldWarnings(p)
         return issues
@@ -74,7 +75,7 @@ object Validator {
 
     private fun unknownFieldWarnings(p: VpnProfile): List<ValidationIssue> =
         p.unsupportedFields.map {
-            ValidationIssue(it, "Field '$it' is preserved but ignored by the bundled engine", Severity.INFO)
+            ValidationIssue(it, "Field '$it' is preserved but not mapped by this share-link converter", Severity.INFO)
         }
 
     fun isConnectable(p: VpnProfile): Boolean = validate(p).none { it.severity == Severity.ERROR }

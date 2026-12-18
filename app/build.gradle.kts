@@ -11,11 +11,12 @@ android {
         applicationId = "com.bpak.vpn"
         minSdk = 23
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.1.4"
-        // No native libraries of our own. An optional libbox.aar (built from
-        // pinned upstream sources by tools/build-libbox.sh) may be dropped into
-        // app/libs by CI; it is picked up by the fileTree dependency below.
+        versionCode = 6
+        versionName = "0.2.0"
+        // No native libraries of our own. CI is configured to source-build
+        // libbox.aar from the pinned upstream commit before Gradle; this has not
+        // yet been verified. Local builds that need libbox must run
+        // tools/build-libbox.sh first.
     }
 
     signingConfigs {

@@ -1,61 +1,85 @@
 # Protocol compatibility matrix
 
-Legend for **Status**:
+Status reflects the source and build evidence available on 2026-12-16. The
+latest verified public release is v0.1.4; it does not contain libbox. The
+`0.2.0` version in this working branch is not a published release.
 
-- **Implemented** — a real dialer/engine path exists in this repository and is unit-tested where testable. For WireGuard this is the pinned official AAR adapter, not a hand-written dialer; it has not been integration-tested.
-- **Via libbox** — a real adapter + config generation exists, but the GPL-3.0 `libbox.aar` must be built from the pinned upstream commit and installed; not integration-tested here.
-- **Config only** — configs are imported, validated, preserved and exported, but no engine can carry them in this build.
-- **Not implemented** — no working path; blocker documented.
+## Status legend
 
-**Test results** column: `unit` = covered by the local JVM suite, `type-checked` = Kotlin sources compiled against Android 35 stubs, `none` = no test executed. No entry claims physical-device verification.
+- **Implemented** — a connection path exists in this repository and its relevant
+  pure-JVM logic is unit-tested where testable. It is not a claim of a successful
+  real-server or device connection.
+- **Via libbox (build unverified)** — parsing/config generation and engine
+  selection exist for the stated scope; this branch configures CI and a local
+  script to build the GPL-3.0 AAR from pinned source, but no successful current-
+  branch AAR/APK build is recorded. It is not yet available in a verified APK,
+  and the Android runtime integration has not been tested.
+- **Config only** — imported, validated, preserved and exported, but there is no
+  connection path for it in the verified release/build.
+- **Not implemented** — there is no usable connection path; see the blocker.
 
-| Protocol | Required engine | Android compatibility | Supported config formats | Authentication | Status | Test results |
-| --- | --- | --- | --- | --- | --- | --- |
-| WireGuard | bundled `com.wireguard.android:tunnel:1.0.20250531` (or optional libbox) | Yes: `GoBackend.VpnService` is subclassed by `UnifiedVpnService`; AAR service removed from merged manifest | `[Interface]` wg.conf, `wireguard://` | Curve25519 private/public key, PSK | **Implemented (bundled AAR, handshake-gated)** — uses wg.conf Address/DNS/MTU/AllowedIPs; app-level network settings ignored; `CONNECTED` requires a peer handshake | parse, validation, selection unit; engine type-checked |
-| AmneziaWG | `amneziawg-go` JNI or sing-box fork | Yes, needs NDK/GPL-3.0 core | `vpn://`, wg.conf with `Jc/Jmin/…` | keys + obfuscation params | Config only (params preserved and flagged) | parse unit |
-| OpenVPN | libbox `openvpn` endpoint (`with_openvpn`) or openvpn3 (AGPL) | Yes via libbox | `.ovpn` (inline CA/cert/key preserved); raw sing-box JSON endpoint for connection | user/pass, TLS certificates, tls-auth | Via libbox (raw JSON only; `.ovpn` is config-only) | parse + redaction unit |
-| IKEv2/IPsec | Android `Ikev2VpnProfile` (API 30+) / strongSwan | Platform API works but owns its own VPN | `ikev2://` (generic URI) | PSK / EAP / certificates | Not implemented (no `protocol/ikev2` in pinned v1.14.9) | selection unit (unsupported) |
-| VLESS (TCP/TLS) | bundled Kotlin engine | Yes | `vless://` | UUID | **Implemented** | parse, selection, config unit; engine type-checked |
-| VLESS + WebSocket/TLS | bundled Kotlin engine | Yes | `vless://…type=ws` | UUID | **Implemented** (WS client framing) | parse unit; engine type-checked |
-| VLESS + REALITY / XTLS Vision / XHTTP / gRPC | Xray-core or libbox | Yes with uTLS/HTTP2 stacks | `vless://…security=reality&pbk=…`, `flow=…vision` | UUID + REALITY keys | Via libbox (bundled engine refuses with an explicit error) | warnings unit |
-| VMess | libbox or Xray | Yes | `vmess://` base64 JSON | UUID + alterId | Via libbox | parse, selection, config unit |
-| Trojan (TLS) | bundled Kotlin engine | Yes | `trojan://` | SHA-224 password | **Implemented** | parse unit; engine type-checked |
-| Trojan over WebSocket | bundled Kotlin engine | Yes | `trojan://…type=ws` | SHA-224 password | **Implemented** | parse unit; engine type-checked |
-| Shadowsocks (AEAD) | bundled Kotlin engine | Yes on API 23+ (AES-GCM); ChaCha20 needs API 28+ | `ss://` SIP002 / legacy | method + password | **Implemented** (AES-GCM, ChaCha20-Poly1305 on API 28+) | parse unit; engine type-checked |
-| Shadowsocks 2022 | libbox | Yes | `ss://` with `2022-blake3-*` | identity PSKs | Via libbox (bundled engine refuses explicitly) | detection unit |
-| SOCKS4 | bundled Kotlin engine | Yes | `socks4://` | optional user-id | **Implemented** | detection unit; engine type-checked |
-| SOCKS5 | bundled Kotlin engine | Yes | `socks5://`, `socks://` | none / user+password | **Implemented** | parse/selection unit; engine type-checked |
-| HTTP proxy (CONNECT) | bundled Kotlin engine | Yes | `http://` | optional Basic proxy auth | **Implemented** | parse unit; engine type-checked |
-| HTTPS proxy (TLS + CONNECT) | bundled Kotlin engine | Yes | `https://` | optional Basic proxy auth | **Implemented** | parse unit; engine type-checked |
-| SSH tunnel | libbox | Yes | `ssh://` | user/password/key | Via libbox | detection unit |
-| NaiveProxy | libbox (`with_naive_outbound`) | Yes, pinned upstream Android tags include it | `naive+https://` | user/password | Via libbox | detection + config unit |
-| Hysteria / Hysteria2 | libbox | Yes (QUIC) | `hysteria://`, `hysteria2://`, `hy2://` | password / auth string | Via libbox | detection + config unit |
-| TUIC | libbox | Yes (QUIC) | `tuic://` | UUID + password | Via libbox | detection unit |
-| AnyTLS | libbox | Yes | `anytls://` | password | Via libbox | detection unit |
-| MASQUE | sing-box testing branch | QUIC/HTTP3 | `masque://` | TLS | Not implemented in pinned release | detection + selection unit |
-| WebSocket transport | bundled Kotlin engine / libbox | Yes | `type=ws` | as parent protocol | **Implemented** (RFC 6455 client) | engine type-checked |
-| gRPC / HTTP2 / XHTTP / QUIC transports | libbox or Xray | Yes with native stacks | `type=grpc`, `type=xhttp` | as parent | Via libbox | validator warning unit |
-| Tailscale | sing-box `tailscale` endpoint (`with_tailscale`) | Yes with NDK + upstream tags | raw sing-box JSON endpoint only | tailnet key | Via libbox (raw JSON only) | selection unit |
-| OpenConnect | sing-box `openconnect` endpoint (`with_openconnect`) | Yes via libbox | `openconnect://`; raw sing-box JSON endpoint for connection | user/password + cert | Via libbox (raw JSON only) | detection + selection unit |
-| Psiphon | psiphon-tunnel-core | Yes, own network stack | `psiphon://` | embedded sponsor config | Not implemented | detection + selection unit |
-| Tor | sing-box `tor` outbound (external Tor executable) / tor-android | Requires a user-supplied Tor binary and bridges | `tor://`; raw sing-box JSON with `executable_path` | bridge lines | Via libbox (raw JSON + external binary only; no bundled Tor) | selection unit |
-| DNS tunneling (dnstt/VayDNS/MasterDNS) | dedicated Go engine | Possible | `dnstt://` | tunnel key | Not implemented | detection + selection unit |
-| sing-box JSON | libbox | Yes | raw JSON (`outbounds[].type`, endpoints) | as document | Via libbox (verbatim + merged tun inbound) | generation/merge unit |
-| V2Ray/Xray JSON | Xray-core | Yes | raw JSON (`outbounds[].protocol`) | as document | Config only (preserved, not converted) | detection unit |
-| Clash YAML | dedicated converter | Yes | `proxies:` YAML | as document | Config only (detected and preserved) | detection unit |
+The **Test results** column describes local parsing/conversion/selection tests
+or Android type-checking. No row claims integration testing on a device.
+
+| Protocol | Required engine | Supported config formats / limitations | Authentication | Status | Test results |
+| --- | --- | --- | --- | --- | --- |
+| WireGuard | Pinned `com.wireguard.android:tunnel:1.0.20250531` AAR | `[Interface]`/`[Peer]` `.conf`; `wireguard://` links parse but are not accepted by the engine selector | Curve25519 keys, optional PSK | **Implemented in verified v0.1.4 APK** (bundled AAR, handshake-gated status); current branch APK not rebuilt. Uses wg.conf Address/DNS/MTU/AllowedIPs; app-level network settings are ignored. | parse, validation, selection unit; Kotlin adapter type-checked; no device/peer test |
+| AmneziaWG | Dedicated `amneziawg-go` JNI or compatible core | `vpn://`; wg.conf with `Jc`/`Jmin`/etc. is preserved but not mapped to an engine | WireGuard keys plus obfuscation parameters | Config only | parse unit |
+| OpenVPN | sing-box `openvpn-client` endpoint in libbox (`with_openvpn`) | Limited `.ovpn` conversion when remotes and supported inline materials are present; external file references and unsupported directives are rejected. Raw sing-box JSON endpoint is also accepted. OpenVPN share URIs are not self-contained. | user/password and supported inline CA/cert/key/tls-auth/tls-crypt material | **Via libbox (build unverified)**; not raw-JSON-only, but `.ovpn` support is a deliberately limited subset | parser, conversion, multiple remotes, inline TLS-auth and refusal cases unit-tested |
+| IKEv2/IPsec | Android `Ikev2VpnProfile` (API 30+) or strongSwan | `ikev2://` is detected; no adapter | PSK / EAP / certificates | Not implemented; platform-managed VPN conflicts with the single-`VpnService` design | selection unit (unsupported) |
+| VLESS (TCP/TLS) | Bundled Kotlin engine; optional libbox converter | `vless://` | UUID | **Implemented** by Kotlin TCP engine for its supported subset | parse, selection, config unit; engine type-checked |
+| VLESS + WebSocket/TLS | Bundled Kotlin engine; optional libbox converter | `vless://…type=ws`; Kotlin WS path has supported framing/header subset | UUID | **Implemented** by Kotlin engine for its supported subset | parse unit; engine type-checked |
+| VLESS + REALITY / XTLS Vision / gRPC | libbox (gRPC requires the project build's added `with_grpc` tag); Xray is not integrated | Share URI or supported single-outbound V2Ray JSON; actual gRPC AAR/runtime remains unverified | UUID, REALITY public key/short ID, optional flow | **Via libbox (build unverified)** for mapped fields/transports; no connection has been verified | REALITY/Vision conversion and engine-gating tests; no gRPC integration test |
+| VLESS + XHTTP | Xray-core (not integrated) | `type=xhttp` is recognized but refused; pinned sing-box v1.14.9 does not provide this transport | UUID | **Not implemented** in this build | Selector contains an explicit refusal; no dedicated XHTTP test in the current suite |
+| VMess | libbox | `vmess://` base64 JSON; generated outbound is limited to parsed fields | UUID + alterId | **Via libbox (build unverified)** | parse, selection and config tests |
+| Trojan (TLS) | Bundled Kotlin engine | `trojan://` | Password | **Implemented** for the bundled TCP/TLS subset | parse unit; engine type-checked |
+| Trojan over WebSocket | Bundled Kotlin engine | `trojan://…type=ws` | Password | **Implemented** for the bundled WS subset | parse unit; engine type-checked |
+| Shadowsocks (AEAD) | Bundled Kotlin engine | SIP002 `ss://` / supported legacy form; AES-GCM and API-28+ ChaCha20-Poly1305 | Method + password | **Implemented** for supported AEAD methods | parse unit; engine type-checked |
+| Shadowsocks 2022 | libbox | `ss://` with `2022-blake3-*`; not supported by Kotlin engine | Identity PSKs | **Via libbox (build unverified)** | detection unit; no runtime test |
+| SOCKS4 | Bundled Kotlin engine | `socks4://` | Optional user ID | **Implemented** | detection and config unit; engine type-checked |
+| SOCKS5 | Bundled Kotlin engine | `socks5://`, `socks://` | None or user/password | **Implemented** | parse/selection unit; engine type-checked |
+| HTTP proxy (CONNECT) | Bundled Kotlin engine | `http://` | Optional Basic proxy auth | **Implemented** | parse unit; engine type-checked |
+| HTTPS proxy (TLS + CONNECT) | Bundled Kotlin engine | `https://` | Optional Basic proxy auth | **Implemented** | parse unit; engine type-checked |
+| SSH tunnel | libbox | `ssh://`; supported URI fields are converted; key handling is not integration-tested | User/password/key | **Via libbox (build unverified)** | detection unit; no runtime test |
+| NaiveProxy | libbox (`with_naive_outbound`) | `naive+https://` / supported `naive+http://` URI fields | User/password | **Via libbox (build unverified)** | detection + config unit |
+| Hysteria / Hysteria2 | libbox (`with_quic`) | `hysteria://`, `hysteria2://`, `hy2://`; mapped auth, TLS, bandwidth and supported Hysteria2 options | Password / auth string | **Via libbox (build unverified)** | detection + config unit |
+| TUIC | libbox (`with_quic`) | `tuic://` | UUID + password | **Via libbox (build unverified)** | detection unit |
+| AnyTLS | libbox | `anytls://` | Password | **Via libbox (build unverified)** | detection + config unit |
+| MASQUE | sing-box testing branch; not pinned stable v1.14.9 | `masque://` detected; no converter/engine | TLS | Not implemented in pinned release | detection + selection unit |
+| WebSocket transport | Bundled Kotlin engine / libbox | `type=ws`; Kotlin implementation is limited to supported parent protocols | As parent protocol | **Implemented** for supported Kotlin protocols | engine type-checked |
+| gRPC / HTTP/2 / HTTPUpgrade / QUIC transports | libbox; gRPC needs project-specific `with_grpc` in addition to upstream Android shared tags | Supported converter mappings where present; XHTTP is deliberately excluded | As parent protocol | **Via libbox (build unverified)**; actual AAR build and runtime remain unverified | Converter/validator code is locally type-checked; no dedicated transport unit or integration tests |
+| Tailscale | sing-box `tailscale` endpoint (`with_tailscale`) | Raw sing-box JSON endpoint only; not a `tailscale://` share-URI converter | Tailnet key | **Via libbox (build unverified; raw JSON only)** | selection unit; no runtime test |
+| OpenConnect | sing-box `openconnect` endpoint (`with_openconnect`) | Raw sing-box JSON only; import/share URI is not converted to an endpoint | User/password + certificate | **Via libbox (build unverified; raw JSON only)** | detection + selection unit |
+| Psiphon | Dedicated `psiphon-tunnel-core` | `psiphon://` detected; no engine | Sponsor configuration | Not implemented | detection + selection unit |
+| Tor | sing-box Tor outbound plus a user-supplied Tor executable | Raw sing-box JSON with `executable_path`; no bundled Tor binary | Bridge lines | **Via libbox (build unverified; raw JSON + external binary only)** | selection unit; no runtime test |
+| DNS tunneling (dnstt/VayDNS/MasterDNS) | Dedicated Go engine | URI formats may be detected; no engine | Tunnel key | Not implemented | detection + selection unit |
+| sing-box JSON | libbox | Raw JSON, including supported outbounds/endpoints; app merges the TUN inbound and related options | As document | **Via libbox (build unverified)** | generation/merge unit |
+| V2Ray/Xray JSON | Limited single-outbound converter to libbox | A subset of single-outbound VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP and supported TCP/WS/gRPC/HTTP/HTTPUpgrade/QUIC settings; multi-outbound routing and unsupported transports/settings are rejected, not silently dropped | As document | **Via libbox (limited converter; build unverified)** | VLESS REALITY/Vision and WS conversion tested; routing/mKCP rejection tested |
+| Clash YAML | No converter/engine | `proxies:` YAML is detected and preserved | As document | Config only | detection unit |
 
 ## Engine capability summary
 
-| Engine | Bundled? | Protocols it can actually carry in this build |
+| Engine | In verified v0.1.4 release? | Intended connection scope (conditional on configured libbox build) |
 | --- | --- | --- |
-| Kotlin ProxyEngine | Yes | SOCKS4/5, HTTP/HTTPS CONNECT, Shadowsocks AEAD, Trojan, VLESS (TCP/WS/TLS), direct |
-| sing-box / libbox | Optional AAR | VLESS, VMess, Trojan, Shadowsocks(+2022), SOCKS, HTTP, SSH, WireGuard, Hysteria/Hysteria2, TUIC, AnyTLS, Naive, sing-box JSON; OpenVPN/OpenConnect/Tailscale/Tor endpoints via raw JSON with upstream build tags |
-| WireGuard tunnel AAR | Yes | WireGuard (`[Interface]` wg.conf / `wireguard://`); UDP-only, `wireguard-go` userspace backend |
-| Xray-core, OpenVPN 3, platform IKEv2, Tailscale, OpenConnect, Psiphon, Tor, DNS tunnels | No | Registry entries document capability; none are selectable |
+| Kotlin ProxyEngine | Yes | SOCKS4/5, HTTP/HTTPS CONNECT, Shadowsocks AEAD, Trojan, VLESS (TCP/WS/TLS), direct; TCP + DNS only |
+| sing-box / libbox | **No**; CI/source-build integration is configured in this branch but not verified | Parsed/generated subset of VLESS, VMess, Trojan, Shadowsocks(+2022), SOCKS, HTTP, SSH, Hysteria/Hysteria2, TUIC, AnyTLS, Naive and V2Ray JSON; OpenVPN `.ovpn` subset and OpenConnect/Tailscale/Tor endpoints as described above |
+| WireGuard tunnel AAR | Yes, in v0.1.4 | WireGuard `.conf` through `GoBackend`; share URI is not selectable; UDP-only userspace backend |
+| Separate Xray-core, OpenVPN 3, platform IKEv2, AmneziaWG, Psiphon, Tor binary, DNS-tunnel clients | No | Dedicated adapters are not integrated; some endpoint support is conditional on libbox as above |
 
-## Actual test results (2026-12-16)
+## Actual test and build evidence (2026-12-16)
 
-- 41 dependency-free JVM unit tests pass (`tools/verify.sh`). They cover parsing, detection, validation, engine selection (including REALITY/XTLS gating, raw-document-only endpoints and the new bundled WireGuard selection), split tunnelling, DNS/route plans, IPv4/IPv6 packet checksums, DNS messages, lifecycle/reconnect/failure recovery, subscription diffs, redaction, serialization and sing-box config generation.
-- All Android Kotlin sources type-check against `android-35` stubs with zero errors.
-- CI compiles debug and release APKs with the real WireGuard AAR (v0.1.4 final runs `50136448392`, `50136435436`, `50136439940`; initial runs `50134348004`, `50134335925`, `50134344801` preceded the MediaStore primary-volume correction). Release `v0.1.4` contains the APKs, SHA-256 checksums and Documents diagnostic-log export. v0.1.3 runs were `49968525281`, `49968513431`, `49968528172` plus `49969368594`, `49969364663`, `49969407336`; earlier v0.1.2 runs were `49946325327`, `49946317371`, `49946359627`; v0.1.1 runs were `49941434677`, `49941429270`, `49941451416`; v0.1.0 runs were `49762420225`, `49762407909`, `49762554283`.
-- **No** controlled-server integration test, **no** emulator test, **no** physical-device test and **no** APK installation test has been completed yet. See `TEST_RESULTS.md`.
+- The latest local `tools/verify.sh` run passed **51/51** dependency-free JVM
+  tests, Android Kotlin type-checking, and source validation with zero errors or
+  warnings. The only compiler warnings observed were deprecations for
+  `android.hardware.Camera`.
+- The tests cover parsing/detection, OpenVPN multiple remotes and inline TLS
+  material, conversion of supported OpenVPN/V2Ray/Hysteria/Naive configurations,
+  unsupported-feature rejection, engine selection, subscriptions, routing,
+  DNS/packet codecs, connection state, redaction and serialization.
+- The verified v0.1.4 CI runs built APKs with the real WireGuard AAR. No CI run
+  has yet validated this branch's new libbox AAR build or APK packaging. The
+  build script adds `with_grpc` because the pinned upstream source gates gRPC
+  behind that tag; no actual AAR has been produced in this workspace.
+- No controlled-server integration test, emulator test, physical-device test,
+  or current-branch APK installation test has been completed. See
+  `TEST_RESULTS.md` and `LIMITATIONS.md`.

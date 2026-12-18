@@ -112,8 +112,58 @@ fun suite(): Int {
         Assert.eq(TransportKind.WEBSOCKET, p.transport.kind)
         Assert.eq("/ws", p.transport.path)
         Assert.eq("keep", p.fields["custom"])
-        Assert.ok(p.unsupportedFields.contains("pbk"))
+        Assert.ok(!p.unsupportedFields.contains("pbk"), "REALITY fields are handled by libbox")
     }
+    t.test("password-only Trojan, Hysteria2 and AnyTLS links retain credentials") {
+        val trojan = ConfigParser.parseSingle("trojan://secret@trojan.example:443#T").first!!
+        Assert.eq("secret", trojan.credentials.password)
+        Assert.contains(SingBoxConfig.build(trojan)!!, "\"password\":\"secret\"")
+
+        val hy2 = ConfigParser.parseSingle(
+            "hysteria2://hy-secret@hy.example:443?obfs=salamander&obfs-password=obfs-secret&up_mbps=20&down_mbps=100&sni=hy.example#H"
+        ).first!!
+        Assert.eq("hy-secret", hy2.credentials.password)
+        val hy2Json = SingBoxConfig.build(hy2)!!
+        Assert.contains(hy2Json, "\"type\":\"hysteria2\"")
+        Assert.contains(hy2Json, "\"password\":\"obfs-secret\"")
+        Assert.contains(hy2Json, "\"up_mbps\":20")
+
+        val anyTls = ConfigParser.parseSingle("anytls://any-secret@any.example:443#A").first!!
+        Assert.eq("any-secret", anyTls.credentials.password)
+        Assert.contains(SingBoxConfig.build(anyTls)!!, "\"password\":\"any-secret\"")
+    }
+    t.test("SOCKS4 conversion retains protocol version") {
+        val profile = ConfigParser.parseSingle("socks4://user@proxy.example:1080#S").first!!
+        Assert.contains(SingBoxConfig.build(profile)!!, "\"version\":\"4\"")
+    }
+    t.test("V2Ray JSON conversion handles VLESS Reality and Vision over TCP") {
+        val text = """{"outbounds":[{"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"v.example","port":443,"users":[{"id":"11111111-2222-3333-4444-555555555555","encryption":"none","flow":"xtls-rprx-vision"}]}]},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"front.example","publicKey":"pk","shortId":"ab12","fingerprint":"chrome"}}},{"tag":"direct","protocol":"freedom"}]}"""
+        val profile = ConfigParser.parseSingle(text).first!!
+        Assert.eq(ConfigFormat.V2RAY_JSON, profile.format)
+        val config = SingBoxConfig.build(profile) ?: error("Supported V2Ray JSON should convert")
+        Assert.contains(config, "\"type\":\"vless\"")
+        Assert.contains(config, "\"public_key\":\"pk\"")
+        Assert.contains(config, "\"server_name\":\"front.example\"")
+        Assert.contains(config, "\"flow\":\"xtls-rprx-vision\"")
+        Assert.contains(config, "\"fingerprint\":\"chrome\"")
+    }
+    t.test("V2Ray JSON conversion retains WebSocket path and headers") {
+        val text = """{"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"v.example","port":443,"users":[{"id":"11111111-2222-3333-4444-555555555555","security":"auto","alterId":0}]}]},"streamSettings":{"network":"ws","security":"tls","tlsSettings":{"serverName":"front.example","alpn":["h2","http/1.1"]},"wsSettings":{"path":"/tunnel","headers":{"Host":"cdn.example"},"maxEarlyData":1024,"earlyDataHeaderName":"Sec-WebSocket-Protocol"}}}]}"""
+        val config = SingBoxConfig.build(ConfigParser.parseSingle(text).first!!) ?: error("Supported V2Ray JSON should convert")
+        Assert.contains(config, "\"path\":\"/tunnel\"")
+        Assert.contains(config, "\"Host\":\"cdn.example\"")
+        Assert.contains(config, "\"max_early_data\":1024")
+        Assert.contains(config, "\"early_data_header_name\":\"Sec-WebSocket-Protocol\"")
+    }
+    t.test("unsupported V2Ray mKCP and routing rules are rejected, not silently dropped") {
+        val mkcp = """{"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"v.example","port":443,"users":[{"id":"11111111-2222-3333-4444-555555555555"}]}]},"streamSettings":{"network":"kcp"}}]}"""
+        Assert.eq(null, SingBoxConfig.build(ConfigParser.parseSingle(mkcp).first!!))
+        val routed = """{"outbounds":[{"protocol":"socks","settings":{"servers":[{"address":"p.example","port":1080}]}}],"routing":{"rules":[{"type":"field","outboundTag":"proxy"}]}}"""
+        val routedProfile = ConfigParser.parseSingle(routed).first!!
+        Assert.eq(null, SingBoxConfig.build(routedProfile))
+        Assert.ok(EngineSelector.select(routedProfile, setOf(EngineId.LIBBOX)) is Selection.Unsupported)
+    }
+
     t.test("VMess base64 JSON parses and reports a missing UUID") {
         val json = """{"v":"2","ps":"VM","add":"vm.example.com","port":"443","id":"not-a-uuid","net":"ws","path":"/p","tls":"tls"}"""
         val uri = "vmess://" + Encoding.base64Encode(json.toByteArray()) + "#VM"
@@ -138,6 +188,26 @@ fun suite(): Int {
         val ss2022 = "ss://" + Encoding.base64Encode("2022-blake3-aes-128-gcm:pass".toByteArray(), urlSafe = true, padding = false) + "@h:443#s"
         Assert.eq(Protocol.SHADOWSOCKS_2022, ConfigParser.parseSingle(ss2022).first!!.protocol)
     }
+    t.test("unsupported Shadowsocks plugin is preserved but connection is refused") {
+        val link = "ss://" + Encoding.base64Encode("aes-256-gcm:secret".toByteArray(), urlSafe = true, padding = false) +
+            "@ss.example.com:8388/?plugin=obfs-local%3Bobfs%3Dhttp#SS"
+        val profile = ConfigParser.parseSingle(link).first!!
+        Assert.ok(profile.unsupportedFields.contains("plugin"))
+        Assert.ok(EngineSelector.select(profile, setOf(EngineId.KOTLIN_PROXY, EngineId.LIBBOX)) is Selection.Unsupported)
+        Assert.contains(profile.export(), "plugin=")
+    }
+    t.test("Hysteria URI password, bandwidth, obfs and port hopping map to sing-box") {
+        val profile = ConfigParser.parseSingle(
+            "hysteria://auth-secret@hy.example:443?upmbps=12&downmbps=80&obfs=salamander&ports=2000-3000#H"
+        ).first!!
+        val config = SingBoxConfig.build(profile)!!
+        Assert.contains(config, "\"auth_str\":\"auth-secret\"")
+        Assert.contains(config, "\"up_mbps\":12")
+        Assert.contains(config, "\"down_mbps\":80")
+        Assert.contains(config, "\"server_ports\":[\"2000-3000\"]")
+        Assert.contains(config, "\"obfs\":\"salamander\"")
+    }
+
     t.test("OpenVPN profile keeps remote, proto and inline CA without logging secrets") {
         val ovpn = "client\ndev tun\nproto udp\nremote ovpn.example.com 1194\ncipher AES-256-GCM\n<ca>\n-----BEGIN CERTIFICATE-----\nSECRET\n-----END CERTIFICATE-----\n</ca>\n"
         val p = ConfigParser.parseSingle(ovpn).first!!
@@ -148,6 +218,21 @@ fun suite(): Int {
         Assert.ok(p.credentials.extras.containsKey("ca"))
         Assert.ok(!Redaction.redact(ovpn).contains("SECRET"))
     }
+    t.test("OpenVPN supports multiple remotes and inline tls-auth, rejects external file references") {
+        val ovpn = "client\nproto udp\nremote one.example 1194 udp\nremote two.example 443 tcp-client\nremote-random\nkey-direction 1\n<tls-auth>\nINLINE-TA-KEY\n</tls-auth>\n"
+        val profile = ConfigParser.parseSingle(ovpn).first!!
+        val config = SingBoxConfig.build(profile) ?: error("supported inline OpenVPN config should convert")
+        Assert.contains(config, "\"servers\":[{\"server\":\"one.example\"")
+        Assert.contains(config, "\"server\":\"two.example\"")
+        Assert.contains(config, "\"type\":\"tls_auth\"")
+        Assert.contains(config, "\"direction\":\"client\"")
+
+        val external = "client\nremote vpn.example 1194\nauth-user-pass credentials.txt\n<ca>\nCA\n</ca>\n"
+        val externalProfile = ConfigParser.parseSingle(external).first!!
+        Assert.eq(null, SingBoxConfig.build(externalProfile))
+        Assert.ok(EngineSelector.select(externalProfile, setOf(EngineId.LIBBOX)) is Selection.Unsupported)
+    }
+
     t.test("WireGuard config parses keys and Amnezia obfuscation parameters") {
         val key = Encoding.base64Encode(ByteArray(32) { it.toByte() })
         val conf = "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\nJc = 4\nJmin = 10\n[Peer]\nPublicKey = $key\nEndpoint = wg.example.com:51820\n"
@@ -386,6 +471,28 @@ fun suite(): Int {
         Assert.eq("vless", json.get("outbounds")?.asArray()?.first()?.string("type"))
         Assert.eq(2, json.get("outbounds")?.asArray()?.size)
     }
+    t.test("OpenVPN .ovpn converts to a sing-box client endpoint with inline certificates") {
+        val ovpn = "client\nproto udp\nremote ovpn.example.com 1194\ncipher AES-256-GCM\n<ca>\n-----BEGIN CERTIFICATE-----\nCA-DATA\n-----END CERTIFICATE-----\n</ca>\n<cert>\nCLIENT-CERT\n</cert>\n<key>\nCLIENT-KEY\n</key>\n"
+        val profile = ConfigParser.parseSingle(ovpn).first!!
+        val config = SingBoxConfig.build(profile) ?: error("OpenVPN profile should convert")
+        Assert.contains(config, "\"type\":\"openvpn-client\"")
+        Assert.contains(config, "\"endpoints\":[{\"type\":\"openvpn-client\"")
+        Assert.contains(config, "\"server\":\"ovpn.example.com\"")
+        Assert.contains(config, "CA-DATA")
+        Assert.contains(config, "CLIENT-CERT")
+        Assert.contains(config, "CLIENT-KEY")
+        Assert.eq(EngineId.LIBBOX, (EngineSelector.select(profile, setOf(EngineId.LIBBOX)) as Selection.Success).engine)
+    }
+    t.test("sing-box endpoint-only JSON is detected as a sing-box document") {
+        val text = """{"endpoints":[{"type":"openvpn-client","tag":"vpn"}],"route":{"final":"vpn"}}"""
+        Assert.eq(ConfigFormat.SING_BOX_JSON, ProtocolDetector.detect(text).format)
+        val profile = ConfigParser.parseSingle(text).first!!
+        Assert.eq(Protocol.SING_BOX_JSON, profile.protocol)
+        val merged = SingBoxConfig.build(profile)!!
+        Assert.contains(merged, "\"type\":\"tun\"")
+        Assert.contains(merged, "\"type\":\"openvpn-client\"")
+    }
+
     t.test("raw sing-box documents are merged, not rewritten") {
         val raw = """{"log":{"level":"debug"},"outbounds":[{"type":"direct","tag":"custom"}]}"""
         val p = ConfigParser.parseSingle(raw).first!!
@@ -465,11 +572,11 @@ fun suite(): Int {
         val openvpnUri = ConfigParser.parseSingle("openvpn://vpn.example.com:1194").first!!
         val result = EngineSelector.select(openvpnUri, setOf(EngineId.LIBBOX))
         Assert.ok(result is Selection.Unsupported, "an OpenVPN share URI must not be silently converted")
-        val rawJson = """{"outbounds":[{"type":"openvpn","tag":"proxy"}]}"""
+        val rawJson = """{"endpoints":[{"type":"openvpn-client","tag":"proxy"}],"route":{"final":"proxy"}}"""
         val rawProfile = ConfigParser.parseSingle(rawJson).first!!
         Assert.eq(Protocol.SING_BOX_JSON, rawProfile.protocol)
         Assert.eq(EngineId.LIBBOX, (EngineSelector.select(rawProfile, setOf(EngineId.LIBBOX)) as Selection.Success).engine)
-        Assert.ok(SingBoxConfig.build(rawProfile)!!.contains("openvpn"))
+        Assert.ok(SingBoxConfig.build(rawProfile)!!.contains("openvpn-client"))
     }
     t.test("MASQUE is unsupported by the pinned stable libbox release") {
         val masque = ConfigParser.parseSingle("masque://example.com:443").first!!
@@ -495,7 +602,7 @@ fun suite(): Int {
         """.trimIndent()
         val profile = ConfigParser.parseSingle(conf).first!!
         Assert.eq(Protocol.WIREGUARD, profile.protocol)
-        val selection = EngineSelector.select(profile, setOf(EngineId.KOTLIN_PROXY, EngineId.WIREGUARD_TUNNEL))
+        val selection = EngineSelector.select(profile, setOf(EngineId.KOTLIN_PROXY, EngineId.LIBBOX, EngineId.WIREGUARD_TUNNEL))
         Assert.eq(EngineId.WIREGUARD_TUNNEL, (selection as Selection.Success).engine)
         val without = EngineSelector.select(profile, setOf(EngineId.KOTLIN_PROXY))
         Assert.ok(without is Selection.Unsupported)

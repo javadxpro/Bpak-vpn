@@ -278,6 +278,10 @@ class SettingsRepository(private val vault: SecureStore, context: Context) {
     var selectedProfileId: String
         get() = prefs.getString("selected_profile", "") ?: ""
         set(value) { prefs.edit().putString("selected_profile", value).apply() }
+    /** The most recent profile whose engine reached CONNECTED successfully. */
+    var lastConnectedProfileId: String
+        get() = prefs.getString("last_connected_profile", "") ?: ""
+        set(value) { prefs.edit().putString("last_connected_profile", value).apply() }
     var autoConnectOnStart: Boolean
         get() = prefs.getBoolean("auto_connect_on_start", false)
         set(value) { prefs.edit().putBoolean("auto_connect_on_start", value).apply() }

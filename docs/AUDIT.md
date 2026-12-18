@@ -69,6 +69,7 @@ WireGuard AAR (`com.wireguard.android:tunnel:1.0.20250531`):
   TUN through that same instance. See `RESEARCH.md` (follow-up section),
   `ARCHITECTURE.md` ADR-1 and `DEPENDENCIES.md`.
 
-`libbox.aar` remains an optional, source-built artifact and is still not
-bundled. No physical-device or VPN-traffic verification was added by this
-update.
+At the v0.1.1 stage, `libbox.aar` remained an optional, source-built artifact
+and was not bundled. Later work on this branch configures CI and a local script
+to build it from pinned source, but that build and APK packaging are not yet
+verified. No physical-device or VPN-traffic verification has been completed.

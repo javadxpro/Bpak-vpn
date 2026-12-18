@@ -41,7 +41,7 @@ enum class Protocol(val wire: String, val display: String) {
 
 enum class EngineId(val display: String, val description: String) {
     KOTLIN_PROXY("Bundled proxy engine", "In-process Kotlin TUN engine: TCP/UDP relay, DNS, SOCKS/HTTP/SS/Trojan/VLESS dialers."),
-    LIBBOX("sing-box / libbox", "Optional gomobile AAR built from pinned SagerNet/sing-box sources."),
+    LIBBOX("sing-box / libbox", "GPL-3.0 gomobile AAR built from pinned SagerNet/sing-box sources; CI bundling is configured but not yet verified."),
     WIREGUARD_TUNNEL("WireGuard tunnel", "com.wireguard.android:tunnel (userspace/kernel backend)."),
     OPENVPN3("OpenVPN 3", "OpenVPN 3 Core C++ library (AGPL-3.0)."),
     PLATFORM_IKEV2("Platform IKEv2", "Android Ikev2VpnProfile / VpnManager (API 30+)."),
@@ -54,7 +54,7 @@ enum class EngineId(val display: String, val description: String) {
     NONE("None", "No engine is available for this protocol.");
 }
 
-enum class TransportKind { TCP, WEBSOCKET, GRPC, HTTP, HTTP2, QUIC, XHTTP, REALITY }
+enum class TransportKind { TCP, WEBSOCKET, GRPC, HTTP, HTTP2, HTTP_UPGRADE, QUIC, XHTTP, REALITY }
 
 enum class ConfigFormat {
     SHARE_URI, SING_BOX_JSON, V2RAY_JSON, CLASH_YAML, OVPN,

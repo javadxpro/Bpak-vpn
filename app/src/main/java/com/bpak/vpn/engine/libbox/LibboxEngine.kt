@@ -11,9 +11,10 @@ import java.lang.reflect.Proxy
 /**
  * Optional sing-box / libbox engine.
  *
- * The libbox AAR is NOT committed to this repository (it is a GPL-3.0 gomobile
- * artifact built from a pinned upstream commit by tools/build-libbox.sh). This
- * adapter therefore binds the generated Java API by reflection:
+ * The libbox AAR is NOT committed to this repository. It is a GPL-3.0 gomobile
+ * artifact intended to be built from a pinned upstream commit by
+ * tools/build-libbox.sh; that build has not yet been verified in this branch.
+ * This adapter therefore binds the generated Java API by reflection:
  *
  *   io.nekohasekai.libbox.Libbox.setup(SetupOptions)
  *   io.nekohasekai.libbox.Libbox.checkConfig(config)
@@ -24,8 +25,9 @@ import java.lang.reflect.Proxy
  * engine error instead of crashing the VPN service. When the AAR is absent the
  * engine simply reports unavailable and the bundled engine remains usable.
  *
- * Status: compiled and reflection-checked for sing-box v1.14.9's generated API.
- * NOT integration-tested on a device in this repository (no AAR is bundled).
+ * The source adapter type-checks against Android stubs, but the source-built AAR
+ * and generated runtime API have not yet been verified in this checkout. It has
+ * not been integration-tested on a device.
  */
 class LibboxEngine(private val context: Context) : VpnEngine {
     override val id: EngineId = EngineId.LIBBOX

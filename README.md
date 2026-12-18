@@ -12,25 +12,31 @@ sing-box-only wrapper.
 - **Dependency-free pure-Kotlin core** (`:core`): JSON, Base64, configuration
   detection/parsing/validation/export, subscriptions, engine capability
   selection, split-tunnel route planning, connection state machine, IPv4/IPv6
-  packet + DNS codecs, secret redaction and serialization. 41 unit tests.
+  packet + DNS codecs, secret redaction and serialization. 51 local unit tests pass.
 - **Bundled Kotlin TUN engine**: real TCP relay with dialers for SOCKS4, SOCKS5,
   HTTP/HTTPS CONNECT, Shadowsocks AEAD, Trojan and VLESS (TCP/WebSocket/TLS),
   plus DoH/DoT/UDP/TCP DNS forwarding. No native library required.
-- **Bundled official WireGuard engine**: pinned Apache-2.0
+- **WireGuard adapter in the verified v0.1.4 APK**: pinned Apache-2.0
   `com.wireguard.android:tunnel:1.0.20250531` AAR (`wireguard-go`) adapted into
-  the same single `VpnService`; wg.conf profiles are selectable. It has not been
-  integration-tested on hardware (see `docs/LIMITATIONS.md`).
-- **Optional sing-box / libbox engine** built from pinned upstream source, plus
-  generated sing-box JSON configuration. `libbox.aar` is deliberately not
-  bundled (see `docs/RESEARCH.md`).
-- **Single `VpnService`**: Kotlin/libbox routes, DNS, per-app include/exclude, MTU, IPv6,
-  LAN bypass, network-change monitoring, timeouts, automatic reconnect,
+  the same single `VpnService`; `.conf` profiles are selectable. It has not been
+  integration-tested against a peer or on hardware (see `docs/LIMITATIONS.md`).
+- **sing-box / libbox integration in progress** (GPL-3.0). The PR/debug/release
+  workflows are configured to build an AAR from pinned upstream source; that
+  build and the Android runtime integration have not yet been verified on this
+  branch. The converter covers common protocol URIs, a limited single-outbound
+  V2Ray JSON subset, and some OpenVPN `.ovpn` files. See
+  `licenses/SOURCE_CODE.md` and `docs/PROTOCOL_MATRIX.md`; do not assume every
+  protocol-table row is implemented.
+- **Single `VpnService`**: Kotlin routes and DNS (plus libbox when its source-built
+  AAR is present), per-app include/exclude, MTU, IPv6, LAN bypass,
+  network-change monitoring, timeouts, automatic reconnect,
   foreground notification, Always-on/boot support and connection history.
 - **Security**: AES-256-GCM Android Keystore vault, no backups, redacted
   user-exportable diagnostic logs, no telemetry/analytics/ads, no hardcoded
   credentials, pinned dependencies.
-- **CI**: PR validation, debug APK + tests + checksum artifact, signed release
-  with GitHub Release, and a source-built optional libbox AAR workflow.
+- **CI configuration**: PR validation, debug APK + tests + checksum artifact,
+  release workflow and a pinned libbox source-build action. This branch's CI,
+  AAR output and APK packaging have not yet been verified.
 
 See the [protocol compatibility matrix](docs/PROTOCOL_MATRIX.md) before assuming
 a protocol works. "Config only" and "Via libbox" rows are **not** implemented
@@ -38,26 +44,21 @@ connections.
 
 ## Download
 
-Release [v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4) contains
-`app-universal-debug.apk` (installable, AGP debug-signed), per-ABI debug APKs,
-unsigned release APKs, and `SHA256SUMS*.txt` checksums. It adds a **Save redacted
-logs to Documents** action to Diagnostics. Android 10+ writes the report to
-`/storage/emulated/0/Documents/` without requesting broad storage permission;
-older Android versions use the system document picker. Reports contain recent
-logs and connection state, not the raw profile; credential redaction is
-best-effort. Review the file before sharing: it can include the VPN server
-hostname/IP. [v0.1.3](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.3)
-added handshake-gated connection state; older releases are described in the
-release history. To install an optimized release APK you must first sign it
-locally or configure the `SIGNING_*` GitHub Secrets.
+The latest verified public release is [v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4).
+It includes the WireGuard tunnel AAR and Documents diagnostic-log export; it does
+**not** include the new libbox integration. The `v0.2.0` version shown in this
+working branch is not yet a published release. Diagnostics can save redacted
+logs to Documents; Android 10+ does so without broad storage permission. Secret
+redaction is best-effort, so review reports before sharing. To install an
+optimized release APK, sign it locally or configure `SIGNING_*` GitHub Secrets.
 
 ## Verification status
 
 | Status | Result |
 | --- | --- |
 | Implemented | Yes (see feature list above) |
-| Compiled | **Yes** — debug + release APKs built in GitHub Actions |
-| Unit-tested | **Yes** — 41/41 pure-JVM tests |
+| Compiled | **Locally type-checked** — core and Android Kotlin; current Gradle/APK and libbox builds are not yet verified |
+| Unit-tested | **Yes** — 51/51 pure-JVM tests in this workspace |
 | Integration-tested | **No** — no controlled VPN/proxy server test |
 | Verified on physical Android hardware | **No** |
 
@@ -86,10 +87,12 @@ application without an Android SDK. Full instructions: [INSTALL.md](INSTALL.md).
 
 ## Honest status
 
-Implemented + Compiled + Unit-tested: parsing, detection, validation, engine
-selection (including the bundled WireGuard engine), routing, lifecycle,
-packet/DNS codecs, redaction, storage. The whole Android app is type-checked
-(with local stubs for the WireGuard AAR), and the real AAR is compiled in CI.
+Implemented + locally type-checked + unit-tested: parsing, detection, validation,
+engine selection (including the WireGuard adapter), routing, lifecycle, packet/DNS
+codecs, redaction and storage. The whole Android app is type-checked
+(with local stubs for native APIs). Historical CI built v0.1.4 APKs with the
+WireGuard AAR; the new libbox source build and current-branch APK build have
+not been run.
 WireGuard backend/DNS work is dispatched off the main thread, and the app no
 longer reports `CONNECTED` until `GoBackend.getStatistics()` shows a real peer
 handshake.
@@ -102,5 +105,9 @@ packet-capture tests in `docs/PLAN.md` are complete.
 ## License
 
 Apache-2.0 for this project's code; see [LICENSE](LICENSE), [NOTICE](NOTICE)
-and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). Adding `libbox.aar` introduces
-GPL-3.0 obligations.
+and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md). This branch configures CI to
+build a GPL-3.0 sing-box/libbox AAR, but no APK containing it has been verified
+or published. See [`licenses/`](licenses/) for the license and source-build
+instructions. The verified v0.1.4 APK does not include the GPL-3.0 libbox
+engine; see its release assets and dependency notices for the components it
+does include.

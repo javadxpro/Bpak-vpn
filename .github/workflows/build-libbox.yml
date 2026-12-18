@@ -1,14 +1,13 @@
-name: Build optional libbox engine
+name: Build bundled sing-box libbox engine
 
-# Builds the sing-box gomobile AAR from a PINNED upstream commit using the exact
-# build tags from upstream cmd/internal/build_libbox/main.go. The artifact is
-# never committed to git and is only used by a subsequent Android build that
-# copies it into app/libs/. No unverified prebuilt binary is downloaded.
+# Reproducibly builds the GPL-3.0 libbox AAR from the exact upstream source
+# commit used by release APKs. The release/debug/PR workflows call the same
+# composite action and bundle the AAR before Gradle assembles the APK.
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Upstream sing-box tag (must equal the pinned tag below)'
+        description: 'Upstream sing-box tag (must equal the reviewed pin below)'
         required: false
         default: 'v1.14.9'
 
@@ -21,64 +20,47 @@ env:
   GO_VERSION: '1.26.0'
   GOMOBILE_VERSION: 'v0.1.12'
   NDK_VERSION: '28.0.13004108'
-  BUILD_TAGS: with_gvisor,with_quic,with_wireguard,with_utls,with_naive_outbound,with_clash_api,with_usbip,with_openvpn,with_openconnect,badlinkname,tfogo_checklinkname0,with_tailscale,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird
 
 jobs:
   libbox:
-    name: gomobile bind (android)
+    name: Build GPL-3.0 libbox AAR from source
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
 
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: ./.github/actions/setup-android
-        with:
-          ndk: '28.0.13004108'
-
-      - name: Clone pinned upstream source and verify commit
+      - name: Reject any ref other than the reviewed pin
+        env:
+          REQUESTED_REF: ${{ inputs.ref }}
         run: |
-          git clone --filter=blob:none https://github.com/SagerNet/sing-box.git "$RUNNER_TEMP/sing-box"
-          cd "$RUNNER_TEMP/sing-box"
-          git fetch --depth=1 origin "$SING_BOX_REF"
-          git checkout "$SING_BOX_REF"
-          ACTUAL="$(git rev-parse HEAD)"
-          echo "Upstream HEAD: $ACTUAL"
-          if [ "$ACTUAL" != "$SING_BOX_COMMIT" ]; then
-            echo "::error::Pinned commit mismatch: expected $SING_BOX_COMMIT, got $ACTUAL"
-            exit 3
+          if [ -n "$REQUESTED_REF" ] && [ "$REQUESTED_REF" != "$SING_BOX_REF" ]; then
+            echo "::error::Only the reviewed ref $SING_BOX_REF is allowed (got $REQUESTED_REF). Review and update the source pin before changing it."
+            exit 2
           fi
-          echo "Build tags: $BUILD_TAGS"
 
-      - name: Install pinned gomobile
-        run: |
-          go install "github.com/sagernet/gomobile/cmd/gomobile@${GOMOBILE_VERSION}"
-          "$(go env GOPATH)/bin/gomobile" init
+      - uses: ./.github/actions/build-libbox
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          gomobile-version: ${{ env.GOMOBILE_VERSION }}
+          ndk-version: ${{ env.NDK_VERSION }}
+          sing-box-ref: ${{ env.SING_BOX_REF }}
+          sing-box-commit: ${{ env.SING_BOX_COMMIT }}
 
-      - name: gomobile bind
-        working-directory: ${{ runner.temp }}/sing-box
-        run: |
-          echo "::notice::ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-unset}"
-          "$(go env GOPATH)/bin/gomobile" bind -v -o libbox.aar -target android -androidapi 23 \
-            -javapkg=io.nekohasekai -libname=box -trimpath -buildvcs=false \
-            -tags "$BUILD_TAGS" ./experimental/libbox
-          sha256sum libbox.aar | tee libbox.aar.sha256
+      - name: Add artifact checksum
+        run: sha256sum app/libs/libbox.aar > app/libs/libbox.aar.sha256
 
-      - name: Upload libbox AAR
+      - name: Upload source-built AAR
         uses: actions/upload-artifact@v4
         with:
-          name: libbox-aar
+          name: libbox-aar-${{ env.SING_BOX_REF }}-${{ env.SING_BOX_COMMIT }}
           path: |
-            ${{ runner.temp }}/sing-box/libbox.aar
-            ${{ runner.temp }}/sing-box/libbox.aar.sha256
+            app/libs/libbox.aar
+            app/libs/libbox.aar.sha256
           if-no-files-found: error

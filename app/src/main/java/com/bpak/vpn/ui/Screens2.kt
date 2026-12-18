@@ -367,9 +367,9 @@ object EngineScreen : ScreenFactory {
             val card = activity.card()
             card.addView(activity.section("Not installed"))
             card.addView(activity.body(
-                "To enable the sing-box engine, build libbox.aar from the pinned upstream commit with " +
-                    "tools/build-libbox.sh and place it in app/libs before building. No unverified binary " +
-                    "is bundled with this repository.", 12f, true
+                "CI is configured to source-build and bundle the GPL-3.0 libbox AAR, but that APK build has " +
+                    "not yet been verified in this branch. For a local source build, run tools/build-libbox.sh " +
+                    "before Gradle; no prebuilt libbox binary is stored in this repository.", 12f, true
             ))
             root.addView(card)
         }
@@ -430,20 +430,21 @@ object AboutScreen : ScreenFactory {
     override fun create(activity: MainActivity): View {
         val root = activity.screenContainer()
         root.addView(activity.heading("Bpak VPN", 22f))
-        root.addView(activity.body("Version 0.1.4 · Unified multi-protocol VPN client", 13f, true))
+        root.addView(activity.body("Version 0.2.0 (unreleased) · Unified multi-protocol VPN client", 13f, true))
         val card = activity.card()
         card.addView(activity.section("Architecture"))
         card.addView(activity.body(
             "A single Android VpnService owns the TUN interface, DNS, routes and per-app rules. " +
                 "Engines implement one common interface; the bundled Kotlin engine performs TCP relaying and " +
-                "DNS forwarding, and an optional sing-box/libbox AAR adds the remaining protocols.", 12f
+                "DNS forwarding. A source-built sing-box/libbox AAR is configured for CI APKs, but this branch's " +
+                "AAR build and Android runtime integration are not yet verified.", 12f
         ))
         root.addView(card)
         val licenses = activity.card()
         licenses.addView(activity.section("Upstream projects and licenses"))
         listOf(
-            "SagerNet/sing-box — GPL-3.0 (optional libbox engine, built from pinned source)",
-            "WireGuard/wireguard-android — Apache-2.0 (reference; tunnel library not bundled)",
+            "SagerNet/sing-box — GPL-3.0 (CI is configured to build libbox from pinned source; not yet verified)",
+            "WireGuard/wireguard-android — Apache-2.0 (bundled tunnel AAR 1.0.20250531)",
             "OpenVPN/openvpn3 — AGPL-3.0 (research reference; not bundled)",
             "XTLS/Xray-core — MPL-2.0 (research reference; not bundled)",
             "amnezia-vpn/amneziawg-android — Apache-2.0 (reference)",
@@ -458,9 +459,9 @@ object AboutScreen : ScreenFactory {
         limits.addView(activity.section("Known limitations"))
         listOf(
             "Bundled engine relays TCP and DNS only; other UDP (QUIC, games) is dropped.",
-            "REALITY, XTLS Vision, gRPC, XHTTP, QUIC transports require libbox or Xray.",
-            "OpenVPN, IKEv2/IPsec, AmneziaWG, Tailscale, Psiphon, Tor, DNS tunnels and MASQUE need dedicated engines.",
-            "libbox.aar is not bundled: build it from the pinned upstream commit to enable those protocols.",
+            "REALITY, XTLS Vision, gRPC, HTTP/2, HTTPUpgrade and QUIC need the libbox engine; this branch's source build is not verified. XHTTP is not supported by pinned sing-box v1.14.9.",
+            "OpenVPN .ovpn supports only mapped inline materials; IKEv2/IPsec, AmneziaWG, Psiphon, DNS tunnels and MASQUE still need separate engines. OpenConnect, Tailscale and Tor require raw sing-box JSON (Tor also needs a user-supplied binary).",
+            "CI is configured to source-build the pinned libbox AAR; the build and APK contents have not yet been verified. Local source builds can run tools/build-libbox.sh.",
             "No physical-device or controlled-server integration tests have been performed in this repository yet."
         ).forEach { limits.addView(activity.body("• $it", 12f, true)) }
         root.addView(limits)

@@ -12,7 +12,7 @@ jobs:
   debug:
     name: Test + assemble debug APKs
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v5
         with:
@@ -24,7 +24,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: ./.github/actions/setup-android
+      - uses: ./.github/actions/build-libbox
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -77,7 +77,7 @@ jobs:
       - name: Publish debug APKs as release assets
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v0.1.4
+          TAG: v0.2.0
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
             --title "Bpak VPN $TAG" \

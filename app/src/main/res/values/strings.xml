@@ -2,4 +2,9 @@
 <resources>
     <string name="app_name">Bpak VPN</string>
     <string name="vpn_status_channel">VPN status</string>
+    <string name="quick_settings_tile_label">Bpak VPN</string>
+    <string name="quick_settings_connected">Connected</string>
+    <string name="quick_settings_connecting">Connecting · tap to disconnect</string>
+    <string name="quick_settings_connect_last">Connect last profile</string>
+    <string name="quick_settings_connect_once">Connect a profile once</string>
 </resources>

@@ -272,6 +272,7 @@ class UnifiedVpnService : GoBackend.VpnService() {
                 connectedSince = System.currentTimeMillis()
                 lastDown = 0L; lastUp = 0L; lastSampleTime = connectedSince
                 speedHistory.clear()
+                profile?.id?.takeIf { it.isNotBlank() }?.let { Container.settings.lastConnectedProfileId = it }
                 StateBus.update {
                     copy(
                         state = ConnectionState.CONNECTED, engine = engine, lastError = "",

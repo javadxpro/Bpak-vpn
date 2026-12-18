@@ -42,22 +42,24 @@ ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,
 ts_omit_synology,ts_omit_bird
 ```
 
+The upstream Android `sharedTags` list above omits `with_grpc`, while the pinned `transport/v2ray/grpc.go` source is guarded by that build tag. This repository's `tools/build-libbox.sh` therefore adds project-specific `with_grpc` to the upstream list. The script and CI wiring are configured, but an AAR build using these tags has not yet been verified.
+
 `go.mod` at that tag requires Go `1.26.0` and `github.com/sagernet/gomobile v0.1.12`.
 
 | Family | Viable engine | Android feasibility | Status / blocker in this build |
 | --- | --- | --- | --- |
 | IKEv2/IPsec | Android `Ikev2VpnProfile` (API 30+) or strongSwan | Platform API works but owns a platform-managed VPN; strongSwan needs NDK | Not implemented. No `protocol/ikev2` in `v1.14.9`; platform API conflicts with the single `VpnService`. |
-| Tailscale | sing-box `tailscale` endpoint (`with_tailscale` + `ts_omit_*` tags) | gomobile + NDK; upstream Android build includes these tags | Available only inside a raw sing-box JSON endpoint when the optional AAR is built with the pinned tags. Not integrated as a share-URI protocol. |
-| OpenConnect | sing-box `openconnect` endpoint (`with_openconnect` tag) | Yes, via libbox | Raw sing-box JSON endpoint only; no URI converter. |
-| OpenVPN | sing-box `openvpn` endpoint (`with_openvpn` tag) or openvpn3 (AGPL) | Yes via libbox; C++ alternative needs NDK | `.ovpn` is imported/preserved; connection only via a raw sing-box JSON endpoint in the optional AAR. openvpn3 not integrated. |
-| Tor | sing-box `tor` outbound / `tor-android` | `protocol/tor/outbound.go` requires an external Tor `executable_path`; bridges/geoip assets needed | Raw JSON only **and** an external Tor executable must be supplied by the user. No bundled Tor binary, so no anonymity claim is made. |
-| NaiveProxy | sing-box `naive` outbound (`with_naive_outbound` tag) | Yes, upstream Android tags include it | Via libbox; `SingBoxConfig` generates a `naive` outbound from `naive+https://`. |
-| Hysteria / Hysteria2 / TUIC / AnyTLS | sing-box QUIC-based outbounds | Yes with `with_quic` | Via libbox; generated outbounds. |
+| Tailscale | sing-box `tailscale` endpoint (`with_tailscale` + `ts_omit_*` tags) | gomobile + NDK; project build config includes the upstream Android tags | Raw sing-box JSON endpoint only; CI is configured to build the AAR, but that build/runtime is not verified. Not integrated as a share-URI protocol. |
+| OpenConnect | sing-box `openconnect` endpoint (`with_openconnect` tag) | Intended via libbox | Raw sing-box JSON endpoint only; no URI converter. The configured AAR build/runtime is not verified. |
+| OpenVPN | sing-box `openvpn` endpoint (`with_openvpn` tag) or openvpn3 (AGPL) | Intended via libbox; C++ alternative needs NDK | A limited `.ovpn` subset is converted to an endpoint; raw sing-box JSON is also accepted. External files/unsupported directives are rejected; openvpn3 is not integrated. The AAR build/runtime is not verified. |
+| Tor | sing-box `tor` outbound / `tor-android` | `protocol/tor/outbound.go` requires an external Tor `executable_path`; bridges/geoip assets needed | Raw JSON only **and** an external Tor executable must be supplied by the user. No bundled Tor binary, so no anonymity claim is made; libbox build/runtime is unverified. |
+| NaiveProxy | sing-box `naive` outbound (`with_naive_outbound` tag) | Included in configured Android tags | `SingBoxConfig` generates a `naive` outbound from supported URI fields; actual AAR/runtime is unverified. |
+| Hysteria / Hysteria2 / TUIC / AnyTLS | sing-box QUIC-based outbounds | Included in configured Android tags where required | Generated outbounds for supported fields; actual AAR/runtime is unverified. |
 | MASQUE | sing-box `masque` endpoint | QUIC/HTTP3, `testing` branch only | Not implemented; absent from the pinned stable release. |
 | Psiphon | `Psiphon-Labs/psiphon-tunnel-core` (Go) | gomobile; own network stack | Not implemented; no verified pinned Android artifact. |
 | DNS tunneling | dnstt / VayDNS / MasterDNS / slipstream | Go library + gomobile | Not implemented; no pinned artifact or test server. |
 | AmneziaWG | `amneziawg-go` JNI | Possible via NDK | Config imported/preserved; GPL-3.0 native build not integrated. |
-| Shadowsocks 2022 | sing-box | Yes | Bundled engine implements standard AEAD only; 2022 identity-PSK handling is deferred to libbox. |
+| Shadowsocks 2022 | sing-box | Included in configured libbox source | Kotlin engine implements standard AEAD only; 2022 identity-PSK handling depends on the unverified libbox AAR. |
 
 ## What was verified vs. assumed
 

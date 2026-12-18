@@ -30,6 +30,8 @@ class MainActivity : Activity() {
         private const val REQ_QR_SCAN = 1003
         private const val REQ_SAVE_DIAGNOSTIC_LOGS = 1004
         const val EXTRA_SCREEN = "screen"
+        const val EXTRA_CONNECT_PROFILE_ID = "quick_settings_connect_profile_id"
+        const val EXTRA_QUICK_SETTINGS_SETUP = "quick_settings_setup"
     }
 
     private lateinit var content: FrameLayout
@@ -87,12 +89,41 @@ class MainActivity : Activity() {
         setContentView(root)
 
         StateBus.addListener(stateListener)
-        navigate(intent?.getStringExtra(EXTRA_SCREEN) ?: "home")
-        if (Container.settings.autoConnectOnStart && Container.settings.selectedProfileId.isNotBlank() &&
-            !StateBus.get().isActive
+        val launchIntent = intent
+        navigate(launchIntent?.getStringExtra(EXTRA_SCREEN) ?: "home")
+        val handledQuickSettingsLaunch = handleQuickSettingsLaunch(launchIntent)
+        if (!handledQuickSettingsLaunch && Container.settings.autoConnectOnStart &&
+            Container.settings.selectedProfileId.isNotBlank() && !StateBus.get().isActive
         ) {
             connect(Container.settings.selectedProfileId)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (!handleQuickSettingsLaunch(intent)) {
+            intent.getStringExtra(EXTRA_SCREEN)?.let { navigate(it) }
+        }
+    }
+
+    private fun handleQuickSettingsLaunch(launchIntent: Intent?): Boolean {
+        launchIntent ?: return false
+        val setup = launchIntent.getBooleanExtra(EXTRA_QUICK_SETTINGS_SETUP, false)
+        val profileId = launchIntent.getStringExtra(EXTRA_CONNECT_PROFILE_ID)
+        if (!setup && profileId == null) return false
+
+        launchIntent.removeExtra(EXTRA_QUICK_SETTINGS_SETUP)
+        launchIntent.removeExtra(EXTRA_CONNECT_PROFILE_ID)
+        setIntent(launchIntent)
+        if (!profileId.isNullOrBlank()) {
+            if (StateBus.get().isActive) toast("A VPN connection is already active")
+            else connect(profileId)
+        } else {
+            navigate("profiles")
+            toast("Connect a configuration once; Quick Settings will remember the last connected one")
+        }
+        return true
     }
 
     private fun buildNavigation(wide: Boolean): View {
