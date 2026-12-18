@@ -214,11 +214,18 @@ class UnifiedVpnService : GoBackend.VpnService() {
             protectFd = { rawFd -> protect(rawFd) }
         )
         timeoutRunnable?.let { handler.removeCallbacks(it) }
+        // WireGuard reports a peer-handshake timeout from its own stats loop,
+        // which runs every 500 ms and enforces at least a 5 s timeout. Give that
+        // engine callback a small grace period so this generic guard does not
+        // mask its actionable handshake error at the same deadline.
+        val startupTimeoutMs = if (engine.id == EngineId.WIREGUARD_TUNNEL) {
+            network.connectTimeoutMs.coerceAtLeast(5_000L) + 2_000L
+        } else network.connectTimeoutMs
         timeoutRunnable = Runnable {
             if (stateMachine.state != ConnectionState.CONNECTED) {
                 fail("Connection timed out before the tunnel was established")
             }
-        }.also { handler.postDelayed(it, network.connectTimeoutMs) }
+        }.also { handler.postDelayed(it, startupTimeoutMs) }
         try {
             engine.start(request, engineCallback)
         } catch (e: Throwable) {
@@ -307,12 +314,14 @@ class UnifiedVpnService : GoBackend.VpnService() {
     }
 
     private fun handleEngineFailure(reason: String) {
+        timeoutRunnable?.let { handler.removeCallbacks(it) }
+        timeoutRunnable = null
         lastFailure = reason
         LogBus.e("engine", reason)
         val transition = stateMachine.on(ConnectionEvent.ENGINE_FAILED)
-        StateBus.update { copy(lastError = reason) }
         when (transition.action) {
             ConnectionAction.WAIT_RETRY -> {
+                StateBus.update { copy(state = ConnectionState.RECONNECTING, lastError = reason) }
                 updateNotification("Reconnecting")
                 retryRunnable?.let { handler.removeCallbacks(it) }
                 retryRunnable = Runnable {
@@ -331,7 +340,7 @@ class UnifiedVpnService : GoBackend.VpnService() {
                     // Best-effort kill switch: keep the TUN established but stop relaying.
                     // Android's system-level "Block connections without VPN" is stronger.
                     LogBus.w("security", "Kill switch engaged: tunnel left up with no packet forwarding")
-                } else stopTunnel(userInitiated = false, result = "Engine failure")
+                } else stopTunnel(userInitiated = false, result = reason)
             }
             else -> Unit
         }
