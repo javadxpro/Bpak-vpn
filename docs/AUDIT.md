@@ -71,5 +71,6 @@ WireGuard AAR (`com.wireguard.android:tunnel:1.0.20250531`):
 
 At the v0.1.1 stage, `libbox.aar` remained an optional, source-built artifact
 and was not bundled. Later work on this branch configures CI and a local script
-to build it from pinned source, but that build and APK packaging are not yet
-verified. No physical-device or VPN-traffic verification has been completed.
+to build it from pinned source, but no successful AAR build or APK containing
+libbox is verified. The v0.2.0 debug APK was CI-built without libbox. No physical-
+device or VPN-traffic verification has been completed.

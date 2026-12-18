@@ -35,9 +35,9 @@ sing-box-only wrapper.
 - **Security**: AES-256-GCM Android Keystore vault, no backups, redacted
   user-exportable diagnostic logs, no telemetry/analytics/ads, no hardcoded
   credentials, pinned dependencies.
-- **CI configuration**: PR validation, debug APK + tests + checksum artifact,
-  release workflow and a pinned libbox source-build action. This branch's CI,
-  AAR output and APK packaging have not yet been verified.
+- **CI verification**: PR validation and the debug APK build passed on the current
+  branch. The v0.2.0 debug APK is published as a prerelease; it omits the optional
+  libbox AAR. The source-built AAR and release APK workflow remain unverified.
 
 See the [protocol compatibility matrix](docs/PROTOCOL_MATRIX.md) before assuming
 a protocol works. "Config only" and "Via libbox" rows are **not** implemented
@@ -45,10 +45,11 @@ connections.
 
 ## Download
 
-The latest verified public release is [v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4).
-It includes the WireGuard tunnel AAR and Documents diagnostic-log export; it does
-**not** include the new libbox integration. The `v0.2.0` version shown in this
-working branch is not yet a published release. Diagnostics can save redacted
+The latest verified stable release is [v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4).
+The [v0.2.0 debug prerelease](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.0)
+contains the Quick Settings tile and the optional GPL-3.0 libbox AAR is not
+included, so libbox-only protocols are unavailable. The debug build is not a
+production-signed or device-validated release. Diagnostics can save redacted
 logs to Documents; Android 10+ does so without broad storage permission. Secret
 redaction is best-effort, so review reports before sharing. To install an
 optimized release APK, sign it locally or configure `SIGNING_*` GitHub Secrets.

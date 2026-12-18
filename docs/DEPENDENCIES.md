@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Kotlin standard library | 2.1.21 | Kotlin compiler / Maven Central | Apache-2.0 | Language runtime | bundled by Gradle |
 | ZXing `core` | 3.5.3 | Maven Central | Apache-2.0 | QR code decoding (camera frames and images) | pinned |
-| WireGuard `tunnel` AAR | `com.wireguard.android:tunnel:1.0.20250531` | Maven Central | Apache-2.0 | WireGuard userspace engine (`wireguard-go`, `GoBackend`) | Gradle-pinned; bundled in verified v0.1.4 APKs and supplies `libwg-go.so` for arm64-v8a, armeabi-v7a, x86, x86_64. Current-branch APK packaging has not been run. |
+| WireGuard `tunnel` AAR | `com.wireguard.android:tunnel:1.0.20250531` | Maven Central | Apache-2.0 | WireGuard userspace engine (`wireguard-go`, `GoBackend`) | Gradle-pinned; bundled in verified v0.1.4 APKs and the current v0.2.0 debug APKs, and supplies `libwg-go.so` for arm64-v8a, armeabi-v7a, x86, x86_64. Debug APK assembly is CI-verified; device operation is not. |
 | AndroidX `annotation` (transitive) | 1.9.1 | Maven Central | Apache-2.0 | annotations used by the AAR | runtime only, resolved from AAR metadata |
 | AndroidX `collection` (transitive) | 1.5.0 | Maven Central | Apache-2.0 | `ArraySet` used by `GoBackend` | runtime only, resolved from AAR metadata |
 | `desugar_jdk_libs` | 2.1.5 | Google Maven | Apache-2.0 | Java 17 library APIs on API 23+ | `coreLibraryDesugaring`; required by the AAR |

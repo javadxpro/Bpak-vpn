@@ -1,8 +1,9 @@
 # Protocol compatibility matrix
 
 Status reflects the source and build evidence available on 2026-12-16. The
-latest verified public release is v0.1.4; it does not contain libbox. The
-`0.2.0` version in this working branch is not a published release.
+latest verified stable release is v0.1.4. The v0.2.0 debug prerelease is
+published with the Quick Settings tile but omits optional libbox; its APK build
+is CI-verified, not device-verified.
 
 ## Status legend
 
@@ -23,7 +24,7 @@ or Android type-checking. No row claims integration testing on a device.
 
 | Protocol | Required engine | Supported config formats / limitations | Authentication | Status | Test results |
 | --- | --- | --- | --- | --- | --- |
-| WireGuard | Pinned `com.wireguard.android:tunnel:1.0.20250531` AAR | `[Interface]`/`[Peer]` `.conf`; `wireguard://` links parse but are not accepted by the engine selector | Curve25519 keys, optional PSK | **Implemented in verified v0.1.4 APK** (bundled AAR, handshake-gated status); current branch APK not rebuilt. Uses wg.conf Address/DNS/MTU/AllowedIPs; app-level network settings are ignored. | parse, validation, selection unit; Kotlin adapter type-checked; no device/peer test |
+| WireGuard | Pinned `com.wireguard.android:tunnel:1.0.20250531` AAR | `[Interface]`/`[Peer]` `.conf`; `wireguard://` links parse but are not accepted by the engine selector | Curve25519 keys, optional PSK | **Implemented in v0.2.0 debug APK** (CI-built with the pinned AAR, handshake-gated status); no device test. Uses wg.conf Address/DNS/MTU/AllowedIPs; app-level network settings are ignored. | parse, validation, selection unit; Kotlin adapter type-checked; no device/peer test |
 | AmneziaWG | Dedicated `amneziawg-go` JNI or compatible core | `vpn://`; wg.conf with `Jc`/`Jmin`/etc. is preserved but not mapped to an engine | WireGuard keys plus obfuscation parameters | Config only | parse unit |
 | OpenVPN | sing-box `openvpn-client` endpoint in libbox (`with_openvpn`) | Limited `.ovpn` conversion when remotes and supported inline materials are present; external file references and unsupported directives are rejected. Raw sing-box JSON endpoint is also accepted. OpenVPN share URIs are not self-contained. | user/password and supported inline CA/cert/key/tls-auth/tls-crypt material | **Via libbox (build unverified)**; not raw-JSON-only, but `.ovpn` support is a deliberately limited subset | parser, conversion, multiple remotes, inline TLS-auth and refusal cases unit-tested |
 | IKEv2/IPsec | Android `Ikev2VpnProfile` (API 30+) or strongSwan | `ikev2://` is detected; no adapter | PSK / EAP / certificates | Not implemented; platform-managed VPN conflicts with the single-`VpnService` design | selection unit (unsupported) |

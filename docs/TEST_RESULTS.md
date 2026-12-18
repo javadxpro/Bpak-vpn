@@ -25,12 +25,12 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | `:core` unit suite | **PASS — 51 / 51** |
 | Android app type-check against Android 35 stubs | PASS — 0 errors; deprecation warnings for `android.hardware.Camera` only. WireGuard classes are represented by local type-check stubs in `tools/stubs/`; reflection-based libbox code type-checks without validating the generated AAR API. |
 | Real WireGuard AAR compilation locally | NOT RUN — the sandbox verification uses local stubs; historical v0.1.4 CI compiled the real dependency |
-| libbox AAR build / generated API validation | NOT RUN — no AAR has been built in this workspace; the current branch's CI build configuration is unverified |
+| libbox AAR build / generated API validation | NOT VERIFIED — the current-branch CI source-build step failed before Gradle validation; no libbox-containing APK exists |
 | `tools/validate.py` source/security checks | PASS — 0 errors and 0 warnings |
-| Android resource/manifest validity with aapt2 | NOT RUN as part of this current `tools/verify.sh` run |
-| Gradle `assembleDebug` / `assembleRelease` on this branch | NOT RUN — no Gradle/APK build in this workspace |
-| APK produced locally | NO |
-| APK produced in CI | Historical v0.1.4 runs produced debug and unsigned release APKs; no current-branch APK build is recorded |
+| Android resource/manifest validity with aapt2 | PASS — manual AAPT2 compile/link of app resources and manifest |
+| Gradle `assembleDebug` / `assembleRelease` on this branch | `assembleDebug` PASS in CI; `assembleRelease` NOT RUN |
+| APK produced locally | NO — local Gradle distribution download is blocked in this sandbox |
+| APK produced in CI | v0.2.0 debug APKs PASS and published; optional libbox AAR omitted |
 
 Unit test coverage (51 tests): JSON/Base64 codecs; protocol detection and
 parsing for targeted URI/document formats; OpenVPN multiple remotes, inline
@@ -44,9 +44,29 @@ selection; MASQUE rejection; and WireGuard engine selection. Tests do not
 exercise generated libbox configuration against a real AAR or connect to a
 server.
 
+### Current-branch CI verification (observed)
+
+The current branch commit `05ae67059bdbc214a7d9c892aed83e5b85e1a097` passed
+both app validation and debug packaging. PR/debug workflows intentionally omit the
+optional source-built libbox AAR; therefore libbox-only protocols are unavailable
+in these APKs. The separate libbox source-build step failed on the previous
+commit (`629a283`) before app validation, so no AAR-containing APK is verified.
+
+| Workflow | Run ID | Result | What ran |
+| --- | --- | --- | --- |
+| Pull request validation | `50325001878` | **PASS** | source validation, dependency resolution, 51 core tests, Android lint/compiler, security checks, `:app:assembleDebug` |
+| Debug build | `50324983905` | **PASS** | source validation, 51 core tests, `:app:assembleDebug`, SHA-256 checksums and v0.2.0 debug APK publication |
+| Initial all-engine debug build | `50322708464` | **FAIL** | stopped in the optional libbox AAR source-build step; Gradle APK task was not reached |
+
+The debug APKs are at
+<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.0>. They compile the
+Quick Settings tile and include the regular Gradle dependencies, but are not
+installed or tested on a physical device. No VPN traffic or real-peer behavior
+has been validated.
+
 ### Historical CI verification (observed)
 
-#### v0.1.4 — latest verified public release; predates libbox
+#### v0.1.4 — latest verified stable release; predates libbox
 
 The final three workflows passed on app commit `98aec7587dd69a7445727562545a8b70344fd965`
 (tag `v0.1.4`, PR #1). The MediaStore writer explicitly targets Android's
@@ -186,10 +206,10 @@ repository.
 
 A compiled APK is **not** proof of VPN functionality. The current workspace
 passes 51/51 pure-JVM tests and Android source type-checking (using local
-WireGuard stubs); current-branch Gradle/APK and libbox AAR builds have not been
-run. Historical v0.1.4 CI runs produced debug and release APKs with the real
-WireGuard AAR, but that adapter has not been started on a device, connected to a
-peer, or shown to carry traffic. The v0.1.2 main-thread DNS fix, v0.1.3
+WireGuard stubs); current-branch PR validation and debug APK assembly pass in CI.
+The v0.2.0 debug APK omits libbox because the separate source-build step failed.
+The APK has not been installed on a device, connected to a peer, or shown to
+carry traffic; the WireGuard adapter has no current device/peer integration test. The v0.1.2 main-thread DNS fix, v0.1.3
 handshake gating and v0.1.4 Documents export have source/build evidence only;
 the export has not been exercised against Android's MediaStore or picker on a
 device. A `Connected` label remains an application state, not proof that web
