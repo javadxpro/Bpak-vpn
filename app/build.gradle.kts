@@ -13,9 +13,9 @@ android {
         targetSdk = 35
         versionCode = 6
         versionName = "0.2.0"
-        // No native libraries of our own. CI is configured to source-build
-        // libbox.aar from the pinned upstream commit before Gradle; this has not
-        // yet been verified. Local builds that need libbox must run
+        // No native libraries of our own. The GPL-3.0 libbox.aar is optional:
+        // release builds source-build it from the pinned upstream commit, while
+        // debug/PR builds can omit it. Local builds that need libbox must run
         // tools/build-libbox.sh first.
     }
 

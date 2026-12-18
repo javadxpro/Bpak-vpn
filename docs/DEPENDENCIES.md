@@ -11,7 +11,7 @@
 | AndroidX `collection` (transitive) | 1.5.0 | Maven Central | Apache-2.0 | `ArraySet` used by `GoBackend` | runtime only, resolved from AAR metadata |
 | `desugar_jdk_libs` | 2.1.5 | Google Maven | Apache-2.0 | Java 17 library APIs on API 23+ | `coreLibraryDesugaring`; required by the AAR |
 | Android framework | compileSdk 35 | Android SDK | Android SDK license | VpnService, UI, Keystore | UI still uses framework `View`s; AndroidX is enabled only for the AAR's transitive runtime deps |
-| sing-box / libbox AAR | `v1.14.9` (`45705f2fd5aaece9b64ee55802b5ec04e658c6a0`) | `SagerNet/sing-box` source build; upstream Android tags plus project `with_grpc` tag | GPL-3.0 | multi-protocol engine | **Configured but not verified**: PR/debug/release workflows invoke `.github/actions/build-libbox`; no successful AAR/APK build is recorded for this branch. Local source builds use `tools/build-libbox.sh`. |
+| sing-box / libbox AAR | `v1.14.9` (`45705f2fd5aaece9b64ee55802b5ec04e658c6a0`) | `SagerNet/sing-box` source build; upstream Android tags plus project `with_grpc` tag | GPL-3.0 | multi-protocol engine | **Configured but not verified**: release and dedicated AAR workflows invoke `.github/actions/build-libbox`; PR/debug workflows compile the app without this optional AAR. No successful AAR build is recorded for this branch. Local source builds use `tools/build-libbox.sh`. |
 
 The `:core` module has **no dependencies at all** — its JSON, Base64, packet and DNS codecs are implemented in this repository.
 
@@ -48,4 +48,4 @@ The `:core` module has **no dependencies at all** — its JSON, Base64, packet a
 - `tools/build-libbox.sh` verifies the checked-out upstream commit against the pinned SHA before running `gomobile bind`.
 - `tools/bootstrap-tools.sh` verifies the downloaded `android.jar` against its Git blob SHA-1.
 - `tools/validate.py` fails CI if dependency pins disappear (including the WireGuard AAR and desugaring pins), if the manifest does not remove the AAR's own `VpnService`, if a private key/token appears in the tree, or if a binary artifact is committed.
-- `app/libs/` is ignored by git. PR, debug and release workflows are configured to invoke `.github/actions/build-libbox` before Gradle; the manual `build-libbox.yml` workflow is configured to upload the source-built AAR and checksum. These current-branch workflows have not been run. No third-party binary mirror is used.
+- `app/libs/` is ignored by git. The release workflow invokes `.github/actions/build-libbox` before Gradle; PR/debug workflows compile the app without the optional AAR. The manual `build-libbox.yml` workflow uploads the source-built AAR and checksum. No third-party binary mirror is used.

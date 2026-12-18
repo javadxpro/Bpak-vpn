@@ -24,7 +24,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: ./.github/actions/build-libbox
+      - uses: ./.github/actions/setup-android
 
       - name: Validate source tree and dependency pins
         run: python3 tools/validate.py

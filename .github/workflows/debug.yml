@@ -24,7 +24,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: ./.github/actions/build-libbox
+      - uses: ./.github/actions/setup-android
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -81,6 +81,6 @@ jobs:
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
             --title "Bpak VPN $TAG" \
-            --notes "Automated debug and release builds. See docs/ for the compatibility matrix and test results." \
+            --notes "Automated debug APKs. PR/debug builds omit the optional GPL-3.0 libbox AAR; libbox-only protocols are unavailable. See docs/ for the compatibility matrix and test results." \
             --prerelease || true
           gh release upload "$TAG" dist/*.apk dist/SHA256SUMS-debug.txt --clobber

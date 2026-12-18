@@ -39,10 +39,11 @@ tools/bootstrap-tools.sh
 tools/verify.sh
 ```
 
-### Build the libbox AAR from source (configured; not yet CI-verified)
+### Build the libbox AAR from source (configured; not yet verified)
 
-The PR/debug/release workflows are configured to compile libbox from the pinned
-upstream source, but no successful build has been recorded for this branch. To
+The release and dedicated AAR workflows are configured to compile libbox from
+pinned upstream source; PR/debug APK builds omit this optional AAR and can still
+validate the app. No successful AAR build has been recorded for this branch. To
 try it locally, install Go `1.26.0`, JDK 17, Android SDK and NDK
 `28.0.13004108`, then run:
 

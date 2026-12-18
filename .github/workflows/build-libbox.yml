@@ -1,8 +1,9 @@
 name: Build bundled sing-box libbox engine
 
 # Reproducibly builds the GPL-3.0 libbox AAR from the exact upstream source
-# commit used by release APKs. The release/debug/PR workflows call the same
-# composite action and bundle the AAR before Gradle assembles the APK.
+# commit used by release APKs. The release workflow calls the same composite
+# action; debug and PR builds omit this optional AAR so the app APK can still be
+# compiled and tested independently of the native libbox source build.
 on:
   workflow_dispatch:
     inputs:

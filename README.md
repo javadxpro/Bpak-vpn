@@ -20,10 +20,11 @@ sing-box-only wrapper.
   `com.wireguard.android:tunnel:1.0.20250531` AAR (`wireguard-go`) adapted into
   the same single `VpnService`; `.conf` profiles are selectable. It has not been
   integration-tested against a peer or on hardware (see `docs/LIMITATIONS.md`).
-- **sing-box / libbox integration in progress** (GPL-3.0). The PR/debug/release
-  workflows are configured to build an AAR from pinned upstream source; that
-  build and the Android runtime integration have not yet been verified on this
-  branch. The converter covers common protocol URIs, a limited single-outbound
+- **sing-box / libbox integration in progress** (GPL-3.0). The release and
+  dedicated AAR workflows are configured to build it from pinned upstream
+  source; PR/debug APKs omit this optional AAR so app compilation can be checked
+  independently. The AAR build and Android runtime integration are not yet
+  verified. The converter covers common protocol URIs, a limited single-outbound
   V2Ray JSON subset, and some OpenVPN `.ovpn` files. See
   `licenses/SOURCE_CODE.md` and `docs/PROTOCOL_MATRIX.md`; do not assume every
   protocol-table row is implemented.
