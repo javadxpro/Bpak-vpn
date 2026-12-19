@@ -430,7 +430,7 @@ object AboutScreen : ScreenFactory {
     override fun create(activity: MainActivity): View {
         val root = activity.screenContainer()
         root.addView(activity.heading("Bpak VPN", 22f))
-        root.addView(activity.body("Version 0.2.0 (unreleased) · Unified multi-protocol VPN client", 13f, true))
+        root.addView(activity.body("Version 0.2.1 · Unified multi-protocol VPN client", 13f, true))
         val card = activity.card()
         card.addView(activity.section("Architecture"))
         card.addView(activity.body(

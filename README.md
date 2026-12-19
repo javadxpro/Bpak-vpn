@@ -45,14 +45,19 @@ connections.
 
 ## Download
 
-The latest verified stable release is [v0.1.4](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.1.4).
+The [v0.2.1 GitHub Release](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.1)
+provides one universal release-variant APK for arm64-v8a, armeabi-v7a, x86, and
+x86_64. It is intentionally unsigned so users can sign it with their own private
+keystore before installation. Keep that key private and backed up; only builds
+signed with the same key can update that installed package in place. The optional
+GPL-3.0 libbox AAR is not included, so libbox-only protocols are unavailable.
+
 The [v0.2.0 debug prerelease](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.0)
-contains the Quick Settings tile and the optional GPL-3.0 libbox AAR is not
-included, so libbox-only protocols are unavailable. The debug build is not a
-production-signed or device-validated release. Diagnostics can save redacted
-logs to Documents; Android 10+ does so without broad storage permission. Secret
-redaction is best-effort, so review reports before sharing. To install an
-optimized release APK, sign it locally or configure `SIGNING_*` GitHub Secrets.
+contains the Quick Settings tile and omits the optional GPL-3.0 libbox AAR, so
+libbox-only protocols are unavailable. Diagnostics can save redacted logs to
+Documents; Android 10+ does so without broad storage permission. Secret
+redaction is best-effort, so review reports before sharing. The app has not been
+validated on physical Android hardware.
 
 ## Verification status
 
