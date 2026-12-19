@@ -19,8 +19,8 @@
 | 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done; exported diagnostics are explicit, do not add the raw profile, use best-effort secret redaction, and may include server hostname/IP | `SecureStore.kt`, `Redaction.kt`, manifest |
 | 9 | Automated unit tests | 51 passing in latest local verification | `VerifyMain.kt`, `TEST_RESULTS.md` |
 | 9 | Instrumented / controlled-server integration tests | **Not done** | highest priority next milestone |
-| 10 | GitHub Actions PR / debug / release | Historical v0.1.4 workflows passed. Current PR validation (`50325001878`) and debug build (`50324983905`) passed on `05ae670`; debug APKs omit optional libbox. The earlier all-engine build (`50322708464`) failed in the libbox source-build step before app validation. | `.github/workflows/`, `.github/actions/build-libbox/` |
-| 10 | Release APKs, SHA-256, release notes, GitHub Release | v0.2.0 debug prerelease and checksums are published, without libbox; the optimized release workflow has not been run. Historical v0.1.4 release APKs were unsigned without signing secrets. | `release.yml`, release `v0.2.0` |
+| 10 | GitHub Actions PR / debug / release | Current v0.2.1 PR validation (`50447587464`), debug build (`50447582026`), and universal unsigned release (`50447587923`) passed; release and debug APKs omit optional libbox. An earlier all-engine build (`50322708464`) failed in the optional libbox source-build step. | `.github/workflows/`, `.github/actions/build-libbox/` |
+| 10 | Release APK, SHA-256, release notes, GitHub Release | v0.2.1 universal release-variant APK published unsigned for maintainer signing; includes arm64-v8a, armeabi-v7a, x86, and x86_64. Optional libbox omitted; no physical-device verification. | `release.yml`, run `50447587923`, release `v0.2.1` |
 
 ## Next milestones (in priority order)
 

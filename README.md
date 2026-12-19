@@ -35,9 +35,10 @@ sing-box-only wrapper.
 - **Security**: AES-256-GCM Android Keystore vault, no backups, redacted
   user-exportable diagnostic logs, no telemetry/analytics/ads, no hardcoded
   credentials, pinned dependencies.
-- **CI verification**: PR validation and the debug APK build passed on the current
-  branch. The v0.2.0 debug APK is published as a prerelease; it omits the optional
-  libbox AAR. The source-built AAR and release APK workflow remain unverified.
+- **CI verification**: PR validation, debug packaging and the v0.2.1 release
+  workflow passed. The release contains one unsigned universal APK for all four
+  ABIs and omits the optional libbox AAR; it has not been tested on a physical
+  device.
 
 See the [protocol compatibility matrix](docs/PROTOCOL_MATRIX.md) before assuming
 a protocol works. "Config only" and "Via libbox" rows are **not** implemented
@@ -64,7 +65,7 @@ validated on physical Android hardware.
 | Status | Result |
 | --- | --- |
 | Implemented | Yes (see feature list above) |
-| Compiled | **Locally type-checked** — core and Android Kotlin; current Gradle/APK and libbox builds are not yet verified |
+| Compiled | **CI release build passed** for the v0.2.1 universal unsigned APK; libbox AAR build and physical-device behavior are not verified |
 | Unit-tested | **Yes** — 51/51 pure-JVM tests in this workspace |
 | Integration-tested | **No** — no controlled VPN/proxy server test |
 | Verified on physical Android hardware | **No** |
