@@ -1,0 +1,121 @@
+name: Release build
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build (for manual runs)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Universal unsigned release APK + GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # libbox is optional; this user-signed universal APK uses the verified
+      # bundled engines and does not require the unverified source-built AAR.
+      - uses: ./.github/actions/setup-android
+
+      - name: Source validation
+        run: python3 tools/validate.py
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon :core:verification
+
+      # This release is intentionally unsigned so the maintainer can apply their
+      # own private signing key after downloading the universal APK.
+      - name: Build unsigned release APK
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Collect artifacts, checksums and release notes
+        run: |
+          mkdir -p dist
+          mapfile -t universal_apks < <(find app/build/outputs/apk -type f -name '*universal*release*.apk' -print)
+          if [ "${#universal_apks[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one universal release APK; found ${#universal_apks[@]}"
+            find app/build/outputs/apk -type f -name '*.apk' -print
+            exit 1
+          fi
+          if [[ "${universal_apks[0]}" != *-unsigned.apk ]]; then
+            echo "::error::Expected an unsigned APK so the maintainer can sign it"
+            exit 1
+          fi
+          cp "${universal_apks[0]}" dist/app-universal-release-unsigned.apk
+          cd dist
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cd ..
+          cp licenses/SOURCE_CODE.md dist/SOURCE_CODE.md
+          cp licenses/GPL-3.0.txt dist/GPL-3.0.txt
+          cp licenses/SAGER.NET-SING-BOX-GPL-3.0.txt dist/SAGER.NET-SING-BOX-GPL-3.0.txt
+          cp NOTICE dist/NOTICE.txt
+          {
+            echo "# Bpak VPN ${GITHUB_REF_NAME}"
+            echo
+            echo "Multi-protocol Android VPN client. See docs/ for the compatibility matrix and test results."
+            echo
+            echo "## Artifact"
+            echo
+            echo "- app-universal-release-unsigned.apk: one universal APK containing arm64-v8a, armeabi-v7a, x86, and x86_64."
+            echo "- Verify the APK with SHA256SUMS.txt."
+            echo
+            echo "## Notes"
+            echo
+            echo "- The release APK is intentionally unsigned; sign it with your own private keystore before installing."
+            echo "- The official WireGuard tunnel AAR 1.0.20250531 is bundled. The optional GPL-3.0 libbox AAR is not included, so libbox-only protocols are unavailable. WireGuard backend/DNS work runs off the main thread and CONNECTED is withheld until a real peer handshake is observed."
+            echo "- Diagnostics can save a redacted report to Documents. It includes recent in-memory logs and connection state but does not add the raw profile; credential redaction is best-effort, so review before sharing. It may include the VPN server hostname/IP. This is a user-initiated local export (no upload or storage permission)."
+            echo "- License notices and the optional libbox source-build instructions are attached as GPL-3.0.txt, SOURCE_CODE.md, and NOTICE.txt."
+            echo "- This build omits libbox and does not include separate Xray, IKEv2, AmneziaWG, Psiphon, or DNS-tunnel cores. See docs/PROTOCOL_MATRIX.md for exact scope."
+            echo "- VPN functionality has not been integration-tested on a real device or peer."
+            echo "- VPN functionality requires user-provided configurations and has not been verified on physical hardware in CI."
+          } > RELEASE_NOTES.md
+
+      # Account-wide artifact quota may be exhausted; release assets below are
+      # the authoritative download location.
+      - name: Upload release artifacts
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: bpak-vpn-universal-release-apk
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+            dist/SOURCE_CODE.md
+            dist/GPL-3.0.txt
+            dist/SAGER.NET-SING-BOX-GPL-3.0.txt
+            dist/NOTICE.txt
+            RELEASE_NOTES.md
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt dist/SOURCE_CODE.md dist/GPL-3.0.txt dist/SAGER.NET-SING-BOX-GPL-3.0.txt dist/NOTICE.txt RELEASE_NOTES.md --clobber
+            gh release edit "$TAG" --notes "$(cat RELEASE_NOTES.md)"
+          else
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "Bpak VPN $TAG" \
+              --notes-file RELEASE_NOTES.md \
+              dist/*.apk dist/SHA256SUMS.txt dist/SOURCE_CODE.md dist/GPL-3.0.txt dist/SAGER.NET-SING-BOX-GPL-3.0.txt dist/NOTICE.txt RELEASE_NOTES.md
+          fi

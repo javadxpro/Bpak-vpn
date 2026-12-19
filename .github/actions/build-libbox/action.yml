@@ -1,0 +1,57 @@
+name: Build pinned sing-box libbox AAR
+description: Builds the GPL-3.0 Android AAR from the reviewed sing-box commit; never downloads an unverified prebuilt binary.
+inputs:
+  go-version:
+    description: Pinned Go toolchain version
+    required: false
+    default: '1.26.0'
+  gomobile-version:
+    description: Pinned gomobile version
+    required: false
+    default: 'v0.1.12'
+  ndk-version:
+    description: Pinned Android NDK version
+    required: false
+    default: '28.0.13004108'
+  sing-box-ref:
+    description: Pinned sing-box tag
+    required: false
+    default: 'v1.14.9'
+  sing-box-commit:
+    description: Exact upstream commit SHA expected at the pinned tag
+    required: false
+    default: '45705f2fd5aaece9b64ee55802b5ec04e658c6a0'
+runs:
+  using: composite
+  steps:
+    - name: Set up pinned Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ inputs.go-version }}
+        cache: false
+
+    - name: Set up Android SDK and NDK
+      uses: ./.github/actions/setup-android
+      with:
+        ndk: ${{ inputs.ndk-version }}
+
+    - name: Cache Go modules and build cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/go/bin/gomobile
+          ~/.cache/go-build
+          ~/.gomobile
+        key: libbox-${{ runner.os }}-go-${{ inputs.go-version }}-ndk-${{ inputs.ndk-version }}-${{ inputs.sing-box-commit }}
+        restore-keys: |
+          libbox-${{ runner.os }}-go-${{ inputs.go-version }}-ndk-${{ inputs.ndk-version }}-
+
+    - name: Build AAR from pinned source
+      shell: bash
+      env:
+        SING_BOX_REF: ${{ inputs.sing-box-ref }}
+        SING_BOX_COMMIT: ${{ inputs.sing-box-commit }}
+        GOMOBILE_VERSION: ${{ inputs.gomobile-version }}
+        ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+      run: tools/build-libbox.sh

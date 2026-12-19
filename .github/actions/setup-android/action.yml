@@ -1,0 +1,52 @@
+name: Pinned Android SDK
+description: Configures the runner's Android SDK and installs pinned platform/build-tools (and optional NDK) without a third-party setup action.
+inputs:
+  ndk:
+    description: 'Optional NDK version to install, e.g. 28.0.13004108'
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Configure Android SDK
+      shell: bash
+      env:
+        INPUT_NDK: ${{ inputs.ndk }}
+      run: |
+        set -euo pipefail
+        echo "::notice::ANDROID_HOME=${ANDROID_HOME:-unset}"
+        echo "::notice::ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
+        if [ -d /usr/local/lib/android/sdk ]; then
+          SDK_ROOT=/usr/local/lib/android/sdk
+        elif [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME" ]; then
+          SDK_ROOT="$ANDROID_HOME"
+        else
+          SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -fsSL -o "$RUNNER_TEMP/cmdline-tools.zip" \
+            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/cmdline-tools"
+          mv "$RUNNER_TEMP/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+        fi
+        if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+        elif [ -x "$SDK_ROOT/cmdline-tools/bin/sdkmanager" ]; then
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/bin/sdkmanager"
+        else
+          echo "::error::sdkmanager not found under $SDK_ROOT"
+          exit 1
+        fi
+        echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+        echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        echo "$SDK_ROOT/cmdline-tools/bin" >> "$GITHUB_PATH"
+        echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+        yes | "$SDKMANAGER" --licenses > /dev/null || true
+        PACKAGES=("platforms;android-35" "build-tools;35.0.0" "platform-tools")
+        if [ -n "$INPUT_NDK" ]; then
+          PACKAGES+=("ndk;$INPUT_NDK")
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/$INPUT_NDK" >> "$GITHUB_ENV"
+        fi
+        "$SDKMANAGER" --install "${PACKAGES[@]}"
+        echo "::notice::Android SDK ready at $SDK_ROOT"
+        ls -1 "$SDK_ROOT" | sed 's/^/::notice::sdk:/'

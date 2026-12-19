@@ -1,0 +1,29 @@
+Bpak VPN
+Copyright 2026 Bpak-vpn contributors
+
+This repository includes source-build configuration for the GPL-3.0
+SagerNet/sing-box libbox engine. The latest verified public release, v0.1.4,
+does not include libbox; the current branch's CI AAR build and APK packaging
+have not yet been verified. If a release distributes an APK containing libbox,
+the combined distribution must comply with GPL-3.0. See licenses/GPL-3.0.txt,
+licenses/SOURCE_CODE.md, and docs/DEPENDENCIES.md for the license text, source
+pins, and intended reproducible build instructions.
+
+  SagerNet/sing-box             GPL-3.0       https://github.com/SagerNet/sing-box (v1.14.9; CI source-build configured, not yet verified)
+  SagerNet/sing-box-for-android GPL-3.0       https://github.com/SagerNet/sing-box-for-android (reference only)
+  WireGuard/wireguard-android   Apache-2.0    https://github.com/WireGuard/wireguard-android (tunnel AAR 1.0.20250531 linked from Maven Central)
+  OpenVPN/openvpn3              AGPL-3.0      https://github.com/OpenVPN/openvpn3 (research reference; not bundled)
+  XTLS/Xray-core                MPL-2.0       https://github.com/XTLS/Xray-core (research reference; not bundled)
+  amnezia-vpn/amneziawg-android Apache-2.0    https://github.com/amnezia-vpn/amneziawg-android (research reference only)
+  CluvexStudio/ZedSecure        AGPL-3.0      https://github.com/CluvexStudio/ZedSecure (research reference only)
+  Leadaxe/LxBox                 GPL-3.0       https://github.com/Leadaxe/LxBox (research reference only)
+  hiddify/hiddify-app           GPL-3.0       https://github.com/hiddify/hiddify-app (research reference only)
+  ZXing core                    Apache-2.0    https://github.com/zxing/zxing (core 3.5.3 linked from Maven Central)
+  AndroidX annotation/collection Apache-2.0   https://github.com/androidx/androidx (transitive runtime deps of the WireGuard AAR)
+
+Separate Xray-core, OpenVPN 3, AmneziaWG, Psiphon, Tor, IKEv2 and DNS-tunnel
+engine libraries are not bundled in the verified v0.1.4 release or by this
+branch. Some protocol support is intended to come from the configured sing-box
+integration; consult docs/PROTOCOL_MATRIX.md for exact formats, current build
+status, and limitations. The v0.2.0 code version in this branch is not a
+published release.

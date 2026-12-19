@@ -1,0 +1,86 @@
+name: Debug build
+
+on:
+  push:
+    branches-ignore: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  debug:
+    name: Test + assemble debug APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: ./.github/actions/setup-android
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/build.gradle.kts') }}
+
+      - name: Source validation
+        run: python3 tools/validate.py
+
+      - name: Unit tests
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon --stacktrace :core:verification :app:assembleDebug > /tmp/gradle.log 2>&1
+          rc=$?
+          set -e
+          cat /tmp/gradle.log
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::Gradle exited with code $rc"
+            grep -E -A8 -B3 '(^e: |^FAILURE:|What went wrong|^> Task .* FAILED|Caused by:|^ERROR|error:|^\* Try:|Could not |Unresolved reference|not found|SDK location not found|Cannot |Failed |Exception)' /tmp/gradle.log \
+              | head -160 | sed 's/^/::error::/' || true
+            exit "$rc"
+          fi
+
+      - name: Generate SHA-256 checksums
+        run: |
+          mkdir -p dist
+          find app/build/outputs/apk -name '*.apk' -print0 | while IFS= read -r -d '' apk; do
+            cp "$apk" "dist/$(basename "$apk")"
+          done
+          cd dist
+          sha256sum *.apk > SHA256SUMS-debug.txt
+          cat SHA256SUMS-debug.txt
+
+      # GitHub's account-wide Actions artifact quota can be exhausted by other
+      # repositories. The release-asset fallback below is authoritative.
+      - name: Upload debug APKs
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: bpak-vpn-debug-apks
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS-debug.txt
+          if-no-files-found: error
+
+      - name: Publish debug APKs as release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v0.2.0
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+            --title "Bpak VPN $TAG" \
+            --notes "Automated debug APKs. PR/debug builds omit the optional GPL-3.0 libbox AAR; libbox-only protocols are unavailable. See docs/ for the compatibility matrix and test results." \
+            --prerelease || true
+          gh release upload "$TAG" dist/*.apk dist/SHA256SUMS-debug.txt --clobber
