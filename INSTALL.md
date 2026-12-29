@@ -4,15 +4,15 @@
 
 - Android 6.0 (API 23) or later.
 - No root access.
-- A user-provided VPN/proxy configuration (share link, `.ovpn`, `wg.conf`, JSON document, subscription URL or QR code).
+- A user-provided VPN/proxy configuration (share link/subscription, Clash/Mihomo/Stash YAML subset, Shadowrocket/Surge/Loon `[Proxy]` INI subset, Quantumult X `server_local`, `.ovpn`, `wg.conf`, sing-box/V2Ray JSON, file or QR code).
 - The v0.2.1 universal release includes the pinned WireGuard tunnel AAR and accepts `[Interface]`/`[Peer]` `.conf` profiles; device/server operation has not been integration-tested. `wireguard://` share links are preserved but cannot be connected by the current engine selector.
-- The v0.2.1 release APK is intentionally unsigned for maintainer signing and does not include libbox. The dedicated libbox source-build remains unverified; other specialized engines are incomplete. See the compatibility matrix.
+- The already-published v0.2.1 release remains unsigned and does not include libbox. New releases from GitHub Actions will be signed with the persistent key configured in the `release-signing` environment; see [release signing setup](docs/RELEASE_SIGNING.md). The dedicated libbox source-build remains unverified; other specialized engines are incomplete. See the compatibility matrix.
 
 ## Install from a release
 
 1. Download `app-universal-release-unsigned.apk` from [release v0.2.1](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.1). It contains arm64-v8a, armeabi-v7a, x86, and x86_64; the optional libbox AAR is not included.
 2. Verify the unsigned download: `sha256sum -c SHA256SUMS.txt`.
-3. Sign it with your own private keystore before installing. For a new key, Android SDK Build Tools provide `keytool` and `apksigner`:
+3. The v0.2.1 APK is unsigned, so sign this release with your keystore before installing. Newer GitHub Actions releases are already signed; do not re-sign those APKs. For a new key, Android SDK Build Tools provide `keytool` and `apksigner`:
    ```
    keytool -genkeypair -v -keystore my-release.jks -alias bpak -keyalg RSA -keysize 4096 -validity 10000
    apksigner sign --ks my-release.jks --ks-key-alias bpak --out Bpak-vpn-signed.apk app-universal-release-unsigned.apk
@@ -30,7 +30,7 @@
 ```
 git clone https://github.com/javadxpro/Bpak-vpn.git
 cd Bpak-vpn
-./gradlew :core:verification           # 51 local pure-JVM tests (current branch)
+./gradlew :core:verification           # 57 local pure-JVM tests (current workspace)
 ./gradlew :app:assembleDebug           # debug APKs + universal
 ```
 
@@ -65,8 +65,8 @@ workflow must pass before treating libbox as available in an APK.
 ## First connection
 
 1. Open Bpak VPN → **Import**.
-2. Paste a share link / configuration, use **Open local file**, **Scan QR code**, or enter a subscription URL.
-3. Open **Configurations** and check the detected protocol, validation notes and assigned engine.
+2. Paste a share link/configuration, open a local file, scan a QR code, or enter a subscription URL. Clash/Mihomo/Stash-compatible YAML imports a supported proxy subset. Local Shadowrocket/Surge/Loon `[Proxy]` and Quantumult X `[server_local]` entries are imported as endpoints; ShadowsocksR is preserved for export but cannot connect. A Hiddify install link with an HTTP(S) subscription URL is saved as a subscription and is not fetched until you choose **Update**. Groups, policies, rules, scripts, remote resources, and app-specific private backups/account sync are not translated or executed.
+3. Open **Configurations** and check the detected protocol, validation notes and assigned engine. Import support does not guarantee that the installed APK contains the required runtime engine.
 4. Optional: set **App routing**, **DNS settings**, and **Advanced network** before connecting.
 5. Tap **Connect**. Android will show the VPN permission dialog once; accept it. The status stays "Starting / Handshaking" until a real handshake through the upstream server succeeds. Only then does the dashboard show **Connected**.
 6. Use **Monitoring** for live speeds and **Diagnostics** for the redacted log and reachability checks. To send a log for troubleshooting, tap **Save redacted logs to Documents**. On Android 10+ it creates `/storage/emulated/0/Documents/BpakVPN-diagnostics-<timestamp>.txt` directly; Android 6–9 opens the system save dialog, where you can choose Documents. No broad storage permission is requested. Upload the `.txt` file here. The report includes up to 500 recent log entries and connection state. The raw profile is not added, and credential redaction is best-effort; review the file before sharing because it may include the VPN server hostname/IP.

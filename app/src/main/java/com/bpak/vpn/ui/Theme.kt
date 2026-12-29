@@ -7,8 +7,12 @@ import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.*
 
 data class Palette(
@@ -51,6 +55,52 @@ object Theme {
 fun Context.dp(value: Int): Int = TypedValue.applyDimension(
     TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics
 ).toInt()
+
+/** Respects both the in-app accessibility preference and Android's global animator scale. */
+fun Context.uiMotionEnabled(): Boolean {
+    val appReducedMotion = runCatching { com.bpak.vpn.data.Container.settings.reduceMotion }.getOrDefault(false)
+    if (appReducedMotion) return false
+    val systemScale = runCatching {
+        android.provider.Settings.Global.getFloat(
+            contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+    }.getOrDefault(1f)
+    return systemScale > 0f
+}
+
+fun View.animateScreenEntrance() {
+    if (!context.uiMotionEnabled()) {
+        alpha = 1f
+        translationY = 0f
+        return
+    }
+    alpha = 0f
+    translationY = context.dp(8).toFloat()
+    animate().cancel()
+    animate().alpha(1f).translationY(0f)
+        .setDuration(210L)
+        .setInterpolator(DecelerateInterpolator(1.5f))
+        .start()
+}
+
+fun View.installPressFeedback() {
+    setOnTouchListener { touched, event ->
+        if (touched.context.uiMotionEnabled()) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touched.animate().cancel()
+                    touched.animate().scaleX(0.975f).scaleY(0.975f)
+                        .setDuration(80L).setInterpolator(DecelerateInterpolator()).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touched.animate().scaleX(1f).scaleY(1f)
+                    .setDuration(190L).setInterpolator(OvershootInterpolator(1.25f)).start()
+            }
+        }
+        false
+    }
+}
 
 fun rounded(color: Int, radiusDp: Int = 12, stroke: Int? = null): GradientDrawable =
     GradientDrawable().apply {
@@ -99,7 +149,11 @@ fun Context.primaryButton(text: String, onClick: () -> Unit): Button = Button(th
     setTextColor(Color.WHITE)
     background = rounded(Theme.current.primary, 12)
     setPadding(dp(18), dp(8), dp(18), dp(8))
-    setOnClickListener { onClick() }
+    setOnClickListener {
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        onClick()
+    }
+    installPressFeedback()
 }
 
 fun Context.secondaryButton(text: String, onClick: () -> Unit): Button = Button(this).apply {
@@ -108,7 +162,11 @@ fun Context.secondaryButton(text: String, onClick: () -> Unit): Button = Button(
     setTextColor(Theme.current.primary)
     background = rounded(Theme.current.surfaceAlt, 12)
     setPadding(dp(14), dp(6), dp(14), dp(6))
-    setOnClickListener { onClick() }
+    setOnClickListener {
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        onClick()
+    }
+    installPressFeedback()
 }
 
 fun Context.dangerButton(text: String, onClick: () -> Unit): Button = secondaryButton(text, onClick).apply {

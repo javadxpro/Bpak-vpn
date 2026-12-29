@@ -10,6 +10,7 @@ enum class Protocol(val wire: String, val display: String) {
     VMESS("vmess", "VMess"),
     TROJAN("trojan", "Trojan"),
     SHADOWSOCKS("shadowsocks", "Shadowsocks"),
+    SHADOWSOCKS_R("shadowsocksr", "ShadowsocksR"),
     SHADOWSOCKS_2022("shadowsocks-2022", "Shadowsocks 2022"),
     SOCKS4("socks4", "SOCKS4"),
     SOCKS5("socks5", "SOCKS5"),
@@ -57,7 +58,7 @@ enum class EngineId(val display: String, val description: String) {
 enum class TransportKind { TCP, WEBSOCKET, GRPC, HTTP, HTTP2, HTTP_UPGRADE, QUIC, XHTTP, REALITY }
 
 enum class ConfigFormat {
-    SHARE_URI, SING_BOX_JSON, V2RAY_JSON, CLASH_YAML, OVPN,
+    SHARE_URI, SING_BOX_JSON, V2RAY_JSON, CLASH_YAML, CLASH_PROXY_ENTRY, PROXY_INI, OVPN,
     WIREGUARD_CONF, AMNEZIA_URI, SUBSCRIPTION, RAW
 }
 

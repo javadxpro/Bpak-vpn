@@ -12,7 +12,16 @@ sing-box-only wrapper.
 - **Dependency-free pure-Kotlin core** (`:core`): JSON, Base64, configuration
   detection/parsing/validation/export, subscriptions, engine capability
   selection, split-tunnel route planning, connection state machine, IPv4/IPv6
-  packet + DNS codecs, secret redaction and serialization. 51 local unit tests pass.
+  packet + DNS codecs, secret redaction and serialization. Clash/Mihomo/Stash
+  YAML imports common proxy entries as separate profiles; local
+  Shadowrocket/Surge/Loon `[Proxy]` and Quantumult X `[server_local]` entries
+  are imported as endpoint-only profiles. Standard ShadowsocksR links and
+  Shadowrocket SSR entries are preserved as config-only (no SSR engine is
+  installed). Groups, routing rules, scripts, and remote resources are not
+  translated or executed. Standard share links and supported JSON—not private
+  app backups or account sync—are the exchange path for the listed client apps.
+  Hiddify install links can be saved as manual subscriptions; their remote URL
+  is never fetched automatically. See the compatibility matrix for exact limits.
 - **Bundled Kotlin TUN engine**: real TCP relay with dialers for SOCKS4, SOCKS5,
   HTTP/HTTPS CONNECT, Shadowsocks AEAD, Trojan and VLESS (TCP/WebSocket/TLS),
   plus DoH/DoT/UDP/TCP DNS forwarding. No native library required.
@@ -49,9 +58,14 @@ connections.
 The [v0.2.1 GitHub Release](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.1)
 provides one universal release-variant APK for arm64-v8a, armeabi-v7a, x86, and
 x86_64. It is intentionally unsigned so users can sign it with their own private
-keystore before installation. Keep that key private and backed up; only builds
-signed with the same key can update that installed package in place. The optional
-GPL-3.0 libbox AAR is not included, so libbox-only protocols are unavailable.
+keystore before installation. This already-published release is not changed by the
+new signing workflow. Future GitHub releases use the persistent keystore in the
+protected `release-signing` Actions environment, and the workflow verifies that
+all release variants share one certificate. See
+[release signing setup](docs/RELEASE_SIGNING.md). Keep the key private and
+backed up; only builds signed with the same key can update that installed package
+in place. The optional GPL-3.0 libbox AAR is not included, so libbox-only
+protocols are unavailable.
 
 The [v0.2.0 debug prerelease](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.0)
 contains the Quick Settings tile and omits the optional GPL-3.0 libbox AAR, so
@@ -66,7 +80,7 @@ validated on physical Android hardware.
 | --- | --- |
 | Implemented | Yes (see feature list above) |
 | Compiled | **CI release build passed** for the v0.2.1 universal unsigned APK; libbox AAR build and physical-device behavior are not verified |
-| Unit-tested | **Yes** — 51/51 pure-JVM tests in this workspace |
+| Unit-tested | **Yes** — 62/62 pure-JVM tests in this workspace |
 | Integration-tested | **No** — no controlled VPN/proxy server test |
 | Verified on physical Android hardware | **No** |
 
@@ -91,6 +105,7 @@ application without an Android SDK. Full instructions: [INSTALL.md](INSTALL.md).
 | [PLAN.md](docs/PLAN.md) | Phases, milestone status, roadmap |
 | [DEPENDENCIES.md](docs/DEPENDENCIES.md) | Pins, licenses, compliance |
 | [TEST_RESULTS.md](docs/TEST_RESULTS.md) | What ran, what passed, what did not |
+| [RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) | Persistent GitHub Actions release signing, protected secrets and fingerprint verification |
 | [LIMITATIONS.md](docs/LIMITATIONS.md) | Honest functional, security and verification gaps |
 
 ## Honest status

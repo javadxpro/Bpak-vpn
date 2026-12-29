@@ -13,6 +13,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
         const val EXTRA_SCREEN = "screen"
         const val EXTRA_CONNECT_PROFILE_ID = "quick_settings_connect_profile_id"
         const val EXTRA_QUICK_SETTINGS_SETUP = "quick_settings_setup"
+        private const val STATE_SCREEN = "current_screen"
     }
 
     private lateinit var content: FrameLayout
@@ -90,7 +92,7 @@ class MainActivity : Activity() {
 
         StateBus.addListener(stateListener)
         val launchIntent = intent
-        navigate(launchIntent?.getStringExtra(EXTRA_SCREEN) ?: "home")
+        navigate(savedInstanceState?.getString(STATE_SCREEN) ?: launchIntent?.getStringExtra(EXTRA_SCREEN) ?: "home")
         val handledQuickSettingsLaunch = handleQuickSettingsLaunch(launchIntent)
         if (!handledQuickSettingsLaunch && Container.settings.autoConnectOnStart &&
             Container.settings.selectedProfileId.isNotBlank() && !StateBus.get().isActive
@@ -105,6 +107,11 @@ class MainActivity : Activity() {
         if (!handleQuickSettingsLaunch(intent)) {
             intent.getStringExtra(EXTRA_SCREEN)?.let { navigate(it) }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_SCREEN, currentScreen)
+        super.onSaveInstanceState(outState)
     }
 
     private fun handleQuickSettingsLaunch(launchIntent: Intent?): Boolean {
@@ -142,7 +149,11 @@ class MainActivity : Activity() {
                 setTextColor(if (screen.id == currentScreen) Color.WHITE else p.text)
                 background = rounded(if (screen.id == currentScreen) p.primary else p.surface, 10)
                 setPadding(dp(12), dp(6), dp(12), dp(6))
-                setOnClickListener { navigate(screen.id) }
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    navigate(screen.id)
+                }
+                installPressFeedback()
                 layoutParams = if (wide)
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) }
                 else
@@ -164,6 +175,7 @@ class MainActivity : Activity() {
         titleView.text = screen.title
         content.removeAllViews()
         content.addView(screen.create(this))
+        content.animateScreenEntrance()
         for ((id, button) in navButtons) {
             button.setTextColor(if (id == currentScreen) Color.WHITE else Theme.current.text)
             button.background = rounded(if (id == currentScreen) Theme.current.primary else Theme.current.surface, 10)
@@ -181,16 +193,6 @@ class MainActivity : Activity() {
         val state = snapshot.state.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
         statusView.text = "$state · ${formatBytes(snapshot.downSpeed)}/s ↓  ${formatBytes(snapshot.upSpeed)}/s ↑  ·  " +
             "${formatBytes(snapshot.downBytes)} / ${formatBytes(snapshot.upBytes)} total"
-        if (currentScreen == "home" || currentScreen == "monitoring") refreshIfVisible(snapshot)
-    }
-
-    private var lastRefresh = 0L
-    private fun refreshIfVisible(snapshot: VpnSnapshot) {
-        val now = System.currentTimeMillis()
-        if (now - lastRefresh < 900L) return
-        lastRefresh = now
-        // The screens poll StateBus themselves; only the home screen needs a rebuild.
-        if (currentScreen == "home") refresh()
     }
 
     fun state(): VpnSnapshot = StateBus.get()
@@ -218,8 +220,28 @@ class MainActivity : Activity() {
         }.apply { name = "bpak-ui-async"; start() }
     }
 
-    fun import(text: String, source: String, group: String = "Default"): ParseResult =
-        Container.profiles.importText(text, source, group)
+    fun import(text: String, source: String, group: String = "Default"): ParseResult {
+        val hiddify = HiddifyLinkParser.parse(text)
+        if (hiddify != null) {
+            val existing = Container.subscriptions.list().firstOrNull { it.url == hiddify.url }
+            if (existing == null) {
+                Container.subscriptions.add(
+                    Subscription(
+                        id = "s" + Encoding.sha256Hex(hiddify.url).take(12),
+                        name = hiddify.name,
+                        url = hiddify.url,
+                        group = group.takeIf { it.isNotBlank() && it != "Default" } ?: "Subscriptions"
+                    )
+                )
+            }
+            val status = if (existing == null) "Hiddify subscription saved; update it manually to fetch profiles" else "Hiddify subscription already exists; no network request was made"
+            return ConfigParser.parseSingle(text).copy(
+                issues = listOf(ValidationIssue("hiddify-link", status, Severity.INFO)),
+                format = ConfigFormat.SUBSCRIPTION
+            )
+        }
+        return Container.profiles.importText(text, source, group)
+    }
 
     /**
      * Saves a redacted diagnostic report directly to Documents on Android 10+
@@ -333,16 +355,19 @@ class MainActivity : Activity() {
                             if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else "file"
                         } ?: "file"
                         val text = contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
+                        val hiddify = HiddifyLinkParser.parse(text)
                         val result = import(text, "file:$name")
-                        "Imported ${result.profiles.size} profile(s) from $name. ${result.issues.count { it.severity == Severity.ERROR }} error(s)."
+                        if (hiddify != null) "Saved Hiddify subscription '${hiddify.name}' from $name; it was not fetched."
+                        else "Imported ${result.profiles.size} profile(s) from $name. ${result.issues.count { it.severity == Severity.ERROR }} error(s)."
                     }) { message -> toast(message); refresh() }
                 }
             }
             REQ_QR_SCAN -> {
                 val scanned = data?.getStringExtra("scan_result")
                 if (!scanned.isNullOrBlank()) {
+                    val hiddify = HiddifyLinkParser.parse(scanned)
                     val result = import(scanned, "qr")
-                    toast("Imported ${result.profiles.size} configuration(s) from QR code")
+                    toast(if (hiddify != null) "Hiddify subscription saved; update it manually to fetch profiles" else "Imported ${result.profiles.size} configuration(s) from QR code")
                     refresh()
                 }
             }

@@ -1,9 +1,11 @@
 package com.bpak.vpn.util
 
+import android.os.Handler
+import android.os.Looper
 import com.bpak.vpn.core.ConnectionState
 import com.bpak.vpn.core.EngineId
-import com.bpak.vpn.core.VpnProfile
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class VpnSnapshot(
     val state: ConnectionState = ConnectionState.DISCONNECTED,
@@ -27,19 +29,46 @@ data class VpnSnapshot(
         state == ConnectionState.STARTING_TUN || state == ConnectionState.RECONNECTING
 }
 
+/**
+ * Process-local VPN state. Producers may run on tunnel/engine threads, but listeners are always
+ * called on the Android main thread so view code never races or writes from a worker thread.
+ */
 object StateBus {
     @Volatile private var current = VpnSnapshot()
     private val listeners = CopyOnWriteArrayList<(VpnSnapshot) -> Unit>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val notificationQueued = AtomicBoolean(false)
+    private val lock = Any()
 
     fun get(): VpnSnapshot = current
+
     fun update(block: VpnSnapshot.() -> VpnSnapshot) {
-        val next = current.block()
-        current = next
-        listeners.forEach { runCatching { it(next) } }
+        synchronized(lock) {
+            current = current.block()
+        }
+        notifyListeners()
     }
+
     fun addListener(listener: (VpnSnapshot) -> Unit) {
-        listeners.add(listener)
-        listener(current)
+        listeners.addIfAbsent(listener)
+        notifyListeners()
     }
-    fun removeListener(listener: (VpnSnapshot) -> Unit) { listeners.remove(listener) }
+
+    fun removeListener(listener: (VpnSnapshot) -> Unit) {
+        listeners.remove(listener)
+    }
+
+    private fun notifyListeners() {
+        if (notificationQueued.compareAndSet(false, true)) {
+            mainHandler.postDelayed({
+                notificationQueued.set(false)
+                notifyOnMainThread()
+            }, 50L)
+        }
+    }
+
+    private fun notifyOnMainThread() {
+        val snapshot = current
+        listeners.forEach { listener -> runCatching { listener(snapshot) } }
+    }
 }

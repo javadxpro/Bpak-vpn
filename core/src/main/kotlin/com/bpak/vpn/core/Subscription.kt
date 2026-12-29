@@ -18,11 +18,13 @@ object SubscriptionParser {
         val body = Encoding.decodeSubscription(text)
         val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("//") }
         if (lines.isEmpty()) return ParseResult(emptyList(), listOf(ValidationIssue("subscription", "Subscription contained no configurations")), ConfigFormat.SUBSCRIPTION)
-        // A single multi-line document (JSON / .ovpn / wg.conf) is one profile, not many links.
-        if (lines.size > 1 && body.contains("[Interface]") && !body.lines().any { it.contains("://") }) {
-            return ConfigParser.parse(body, source, group, now).copy(format = ConfigFormat.SUBSCRIPTION)
-        }
-        if (body.trimStart().startsWith("{")) {
+        // A single document (sing-box/V2Ray JSON, Clash YAML, .ovpn, wg.conf) is
+        // parsed as one source rather than split into lines as if it were links.
+        val documentFormat = ProtocolDetector.detect(body).format
+        if (documentFormat in setOf(
+                ConfigFormat.SING_BOX_JSON, ConfigFormat.V2RAY_JSON, ConfigFormat.CLASH_YAML,
+                ConfigFormat.PROXY_INI, ConfigFormat.OVPN, ConfigFormat.WIREGUARD_CONF
+            )) {
             return ConfigParser.parse(body, source, group, now).copy(format = ConfigFormat.SUBSCRIPTION)
         }
         val profiles = ArrayList<VpnProfile>()

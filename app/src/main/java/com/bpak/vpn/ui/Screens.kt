@@ -30,96 +30,7 @@ object HomeScreen : ScreenFactory {
     override val id = "home"
     override val title = "Dashboard"
 
-    override fun create(activity: MainActivity): View {
-        val p = Theme.current
-        val root = activity.screenContainer()
-        val state = activity.state()
-        val profiles = Container.profiles.list()
-
-        val hero = activity.card().apply { setPadding(activity.dp(20), activity.dp(20), activity.dp(20), activity.dp(20)) }
-        hero.addView(activity.label("CONNECTION"))
-        val stateColor = when (state.state) {
-            ConnectionState.CONNECTED -> p.success
-            ConnectionState.FAILED -> p.danger
-            ConnectionState.DISCONNECTED -> p.muted
-            else -> p.warning
-        }
-        hero.addView(activity.heading(state.state.name.replace('_', ' '), 26f).apply { setTextColor(stateColor) })
-        val selected = Container.profiles.byId(Container.settings.selectedProfileId)
-        hero.addView(activity.body(selected?.name ?: "No configuration selected", 16f))
-        if (selected != null) {
-            hero.addView(activity.body("${selected.protocol.display} · ${Redaction.safeServer(selected.server)}:${selected.serverPort}", 13f, true))
-        }
-        val buttonRow = activity.row().apply { setPadding(0, activity.dp(16), 0, 0) }
-        if (state.isActive) {
-            buttonRow.addView(activity.primaryButton("Disconnect") { activity.disconnect() })
-            buttonRow.addView(activity.secondaryButton("Reconnect") { activity.reconnect(state.profileId) })
-        } else {
-            buttonRow.addView(activity.primaryButton("Connect") {
-                if (selected == null) activity.toast("Import or select a configuration first")
-                else activity.connect(selected.id)
-            })
-        }
-        hero.addView(buttonRow)
-        if (selected != null) {
-            val caps = EngineCapabilities.ALL.filter { selected.protocol in it.protocols }
-            hero.addView(activity.body(
-                "Engines for this protocol: " + (caps.joinToString { it.engine.display }.ifBlank { "none in this build" }),
-                12f, true
-            ))
-        }
-        root.addView(hero)
-
-        val stats = activity.card().apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = activity.dp(12)
-            }
-        }
-        stats.addView(activity.label("LIVE TRAFFIC"))
-        stats.addView(activity.heading("${formatBytes(state.downSpeed)}/s  ↓   ${formatBytes(state.upSpeed)}/s  ↑", 18f))
-        stats.addView(activity.body("Total ${formatBytes(state.downBytes)} down · ${formatBytes(state.upBytes)} up · " +
-            "duration ${if (state.connectedSince > 0) formatDuration(System.currentTimeMillis() - state.connectedSince) else "—"}", 13f, true))
-        stats.addView(activity.body("Active engine: ${state.engine?.display ?: "—"} · Interface: ${state.tunInterface.ifBlank { "—" }} · " +
-            "Latency: ${if (state.latencyMs >= 0) "${state.latencyMs} ms" else "n/a"}", 12f, true))
-        val chart = SpeedChartView(activity).apply {
-            submit(state.speedHistory)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, activity.dp(110)).apply { topMargin = activity.dp(10) }
-        }
-        stats.addView(chart)
-        root.addView(stats)
-
-        if (state.lastError.isNotBlank()) {
-            val error = activity.card().apply { background = rounded(p.surface, 12, p.danger) }
-            error.addView(activity.body("Last error: ${Redaction.redact(state.lastError)}", 13f).apply { setTextColor(p.danger) })
-            root.addView(error)
-        }
-
-        val quick = activity.card()
-        quick.addView(activity.section("Quick actions"))
-        quick.addView(activity.row(
-            activity.secondaryButton("Import") { activity.navigate("import") },
-            activity.secondaryButton("Profiles (${profiles.size})") { activity.navigate("profiles") },
-            activity.secondaryButton("Monitoring") { activity.navigate("monitoring") }
-        ))
-        quick.addView(activity.row(
-            activity.secondaryButton("Diagnostics") { activity.navigate("diagnostics") },
-            activity.secondaryButton("Engines") { activity.navigate("engines") },
-            activity.secondaryButton("App routing") { activity.navigate("routing") }
-        ))
-        root.addView(quick)
-
-        val history = Container.history.list().take(3)
-        if (history.isNotEmpty()) {
-            val card = activity.card()
-            card.addView(activity.section("Recent connections"))
-            history.forEach { record ->
-                card.addView(activity.body("${record.profileName} · ${record.engine} · ${record.result} · " +
-                    "${formatBytes(record.downBytes + record.upBytes)}", 12f, true))
-            }
-            root.addView(card)
-        }
-        return activity.scrollable(root)
-    }
+    override fun create(activity: MainActivity): View = LiveDashboardView(activity)
 }
 
 object ProfileListScreen : ScreenFactory {
@@ -220,7 +131,7 @@ object ConfigEditorScreen : ScreenFactory {
         root.addView(activity.body("The raw configuration is the source of truth. Unknown fields are preserved on save.", 12f, true))
         val name = activity.input("Display name", existing?.name ?: "")
         val group = activity.input("Group", existing?.group ?: "Default")
-        val raw = activity.input("Raw configuration (share link, JSON, .ovpn or wg.conf)", existing?.raw ?: "", multiline = true)
+        val raw = activity.input("Raw configuration (share link, JSON, Clash/Stash YAML, Shadowrocket/Surge/Loon/Quantumult X, .ovpn or wg.conf)", existing?.raw ?: "", multiline = true)
         root.addView(activity.section("Identity"))
         root.addView(name); root.addView(group)
         root.addView(activity.section("Raw configuration"))
@@ -299,7 +210,7 @@ object ImportScreen : ScreenFactory {
         val group = activity.input("Group name", "Default")
         root.addView(activity.section("Target group"))
         root.addView(group)
-        val text = activity.input("Paste share links, JSON, .ovpn, wg.conf or a subscription body", "", multiline = true)
+        val text = activity.input("Paste standard client links or Hiddify subscription links, sing-box/V2Ray JSON, Clash/Stash YAML, Shadowrocket/Surge/Loon/Quantumult X config, .ovpn, wg.conf or a subscription", "", multiline = true)
         root.addView(activity.section("Paste / clipboard"))
         root.addView(text)
         val resultView = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -307,14 +218,19 @@ object ImportScreen : ScreenFactory {
 
         fun doImport(content: String, source: String, onDone: (() -> Unit)? = null) {
             if (content.isBlank()) { activity.toast("Nothing to import"); return }
+            val hiddifyLink = HiddifyLinkParser.parse(content)
             val result = activity.import(content, source, group.text.toString().ifBlank { "Default" })
             resultView.removeAllViews()
-            resultView.addView(activity.body("Imported ${result.profiles.size} configuration(s) · ${result.issues.size} note(s)", 13f))
+            resultView.addView(activity.body(
+                if (hiddifyLink != null) "Saved subscription: ${hiddifyLink.name} (not fetched yet)"
+                else "Imported ${result.profiles.size} configuration(s) · ${result.issues.size} note(s)",
+                13f
+            ))
             result.issues.take(15).forEach { issue ->
                 resultView.addView(activity.body(issue.toString(), 11f, true))
             }
             Container.settings.selectedProfileId = result.first?.id ?: Container.settings.selectedProfileId
-            activity.toast("Imported ${result.profiles.size} configuration(s)")
+            activity.toast(if (hiddifyLink != null) "Subscription saved; update it manually to fetch profiles" else "Imported ${result.profiles.size} configuration(s)")
             onDone?.invoke()
         }
 

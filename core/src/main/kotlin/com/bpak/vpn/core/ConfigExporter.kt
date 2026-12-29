@@ -3,14 +3,15 @@ package com.bpak.vpn.core
 object ConfigExporter {
     private val DOCUMENT_FORMATS = setOf(
         ConfigFormat.SING_BOX_JSON, ConfigFormat.V2RAY_JSON, ConfigFormat.CLASH_YAML,
-        ConfigFormat.OVPN, ConfigFormat.WIREGUARD_CONF
+        ConfigFormat.CLASH_PROXY_ENTRY, ConfigFormat.OVPN, ConfigFormat.WIREGUARD_CONF
     )
 
     /** Round-trips a profile. Document formats are returned verbatim so no field is lost. */
     fun export(profile: VpnProfile): String {
         if (profile.format in DOCUMENT_FORMATS) return profile.raw
         if (profile.protocol == Protocol.VMESS || profile.protocol == Protocol.AMNEZIA_WG ||
-            profile.protocol == Protocol.SHADOWSOCKS || profile.protocol == Protocol.SHADOWSOCKS_2022
+            profile.protocol == Protocol.SHADOWSOCKS || profile.protocol == Protocol.SHADOWSOCKS_R ||
+            profile.protocol == Protocol.SHADOWSOCKS_2022
         ) return profile.raw
         val scheme = schemeFor(profile.protocol)
         val internal = setOf("userinfo", "path", "parse_error", "outbound_count")
@@ -34,7 +35,7 @@ object ConfigExporter {
 
     private fun schemeFor(p: Protocol): String = when (p) {
         Protocol.VLESS -> "vless"; Protocol.VMESS -> "vmess"; Protocol.TROJAN -> "trojan"
-        Protocol.SHADOWSOCKS -> "ss"; Protocol.SHADOWSOCKS_2022 -> "ss2022"
+        Protocol.SHADOWSOCKS -> "ss"; Protocol.SHADOWSOCKS_R -> "ssr"; Protocol.SHADOWSOCKS_2022 -> "ss2022"
         Protocol.SOCKS4 -> "socks4"; Protocol.SOCKS5 -> "socks5"
         Protocol.HTTP -> "http"; Protocol.HTTPS -> "https"; Protocol.SSH -> "ssh"
         Protocol.NAIVE -> "naive+https"; Protocol.HYSTERIA -> "hysteria"

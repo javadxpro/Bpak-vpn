@@ -22,7 +22,7 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | Check | Result |
 | --- | --- |
 | `:core` Kotlin compilation | PASS — 0 errors |
-| `:core` unit suite | **PASS — 51 / 51** |
+| `:core` unit suite | **PASS — 62 / 62** |
 | Android app type-check against Android 35 stubs | PASS — 0 errors; deprecation warnings for `android.hardware.Camera` only. WireGuard classes are represented by local type-check stubs in `tools/stubs/`; reflection-based libbox code type-checks without validating the generated AAR API. |
 | Real WireGuard AAR compilation locally | NOT RUN — the sandbox verification uses local stubs; historical v0.1.4 CI compiled the real dependency |
 | libbox AAR build / generated API validation | NOT VERIFIED — the v0.2.1 release intentionally omits the optional AAR; no libbox-containing APK is published |
@@ -32,9 +32,14 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | APK produced locally | NO — local Gradle distribution download is blocked in this sandbox |
 | APK produced in CI | v0.2.1 universal release-unsigned APK PASS and published; includes four ABIs, optional libbox AAR omitted |
 
-Unit test coverage (51 tests): JSON/Base64 codecs; protocol detection and
-parsing for targeted URI/document formats; OpenVPN multiple remotes, inline
-TLS materials and external-file rejection; Hysteria/Naive/SOCKS conversion;
+Unit test coverage (62 tests): JSON/Base64 codecs; protocol detection and
+parsing for targeted URI/document formats; Hiddify install-link recognition as
+a manual subscription, Clash/Mihomo/Stash-compatible YAML block/inline proxy
+imports, Shadowrocket/Surge/Loon and Quantumult X local INI entry conversion,
+ShadowsocksR config-only import and refusal, WireGuard
+conversion, unsupported-type handling and routing-loss warnings;
+OpenVPN multiple remotes, inline TLS materials and external-file rejection;
+Hysteria/Naive/SOCKS conversion;
 limited V2Ray single-outbound conversion and rejection of routing/mKCP cases;
 unknown-field preservation; validation; subscriptions; engine selection and
 explicit pins; split-tunnel route planning; connection lifecycle/retry; packet
@@ -205,8 +210,8 @@ repository.
 ## Honest summary
 
 A compiled APK is **not** proof of VPN functionality. The current workspace
-passes 51/51 pure-JVM tests and Android source type-checking (using local
-WireGuard stubs); current-branch PR validation and debug APK assembly pass in CI.
+passes 62/62 pure-JVM tests and Android source type-checking (using local
+WireGuard stubs); current-branch PR validation and debug APK assembly passed in CI for the earlier source revision.
 The v0.2.0 debug APK omits libbox because the separate source-build step failed.
 The APK has not been installed on a device, connected to a peer, or shown to
 carry traffic; the WireGuard adapter has no current device/peer integration test. The v0.1.2 main-thread DNS fix, v0.1.3

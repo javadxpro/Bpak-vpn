@@ -76,6 +76,7 @@ fun suite(): Int {
             "vmess://eyJhZGQiOiJ4In0=#N" to Protocol.VMESS,
             "trojan://pw@example.com:443#N" to Protocol.TROJAN,
             "ss://YWVzLTI1Ni1nY206cGFzcw==@example.com:8388#N" to Protocol.SHADOWSOCKS,
+            "ssr://c3NyLWV4YW1wbGU=" to Protocol.SHADOWSOCKS_R,
             "hysteria2://pw@example.com:443#N" to Protocol.HYSTERIA2,
             "tuic://uuid:pw@example.com:443#N" to Protocol.TUIC,
             "socks5://user:pw@example.com:1080#N" to Protocol.SOCKS5,
@@ -87,6 +88,21 @@ fun suite(): Int {
         )
         for ((uri, protocol) in cases) Assert.eq(protocol, ProtocolDetector.detect(uri).protocol, uri)
     }
+    t.test("Hiddify install links become manual subscriptions without creating fake proxy nodes") {
+        val target = "https://sub.example.com/path?token=a+b"
+        val link = "hiddify://install-config/?url=${Encoding.percentEncode(target)}&name=Work%20profile"
+        val parsedLink = HiddifyLinkParser.parse(link)
+        Assert.eq(target, parsedLink?.url)
+        Assert.eq("Work profile", parsedLink?.name)
+        val result = ConfigParser.parse(link)
+        Assert.eq(ConfigFormat.SUBSCRIPTION, result.format)
+        Assert.ok(result.profiles.isEmpty())
+        Assert.ok(result.issues.any { it.severity == Severity.INFO && it.message.contains("not fetched") })
+        Assert.eq(null, HiddifyLinkParser.parse("hiddify://install-config/?url=javascript%3Aalert(1)"))
+        val invalid = ConfigParser.parseSingle("hiddify://install-config/?url=javascript%3Aalert(1)")
+        Assert.ok(invalid.profiles.isEmpty())
+        Assert.ok(invalid.hasErrors)
+    }
     t.test("detects sing-box JSON, V2Ray JSON, Clash YAML, .ovpn and wg.conf") {
         Assert.eq(ConfigFormat.SING_BOX_JSON, ProtocolDetector.detect("""{"outbounds":[{"type":"vless"}]}""").format)
         Assert.eq(ConfigFormat.V2RAY_JSON, ProtocolDetector.detect("""{"outbounds":[{"protocol":"vmess"}]}""").format)
@@ -94,6 +110,191 @@ fun suite(): Int {
         Assert.eq(ConfigFormat.OVPN, ProtocolDetector.detect("client\nremote vpn.example.com 1194 udp\n").format)
         Assert.eq(ConfigFormat.WIREGUARD_CONF, ProtocolDetector.detect("[Interface]\nPrivateKey=AA==\n").format)
         Assert.eq(Protocol.AMNEZIA_WG, ProtocolDetector.detect("[Interface]\nJc=4\nPrivateKey=AA==\n").protocol)
+    }
+
+    t.test("Clash/Stash-compatible YAML imports common nodes as separate profiles and keeps routing-loss explicit") {
+        val yaml = """
+            mixed-port: 7890
+            proxies:
+              - name: "VLESS WebSocket"
+                type: vless
+                server: edge.example.com
+                port: 443
+                uuid: 11111111-2222-3333-4444-555555555555
+                tls: true
+                servername: front.example.com
+                network: ws
+                ws-opts:
+                  path: /tunnel
+                  headers:
+                    Host: cdn.example.com
+              - name: "Shadowsocks"
+                type: ss
+                server: ss.example.com
+                port: 8388
+                cipher: aes-256-gcm
+                password: secret-pass
+            proxy-groups:
+              - name: AUTO
+                type: select
+                proxies: ["VLESS WebSocket", "Shadowsocks"]
+            rules:
+              - MATCH,AUTO
+            proxy-providers:
+              local:
+                type: file
+                path: ./nodes.yaml
+        """.trimIndent()
+        val result = ConfigParser.parse(yaml, source = "clash-file", group = "Imported")
+        Assert.eq(2, result.profiles.size)
+        val vless = result.profiles.first { it.name == "VLESS WebSocket" }
+        Assert.eq(ConfigFormat.CLASH_PROXY_ENTRY, vless.format)
+        Assert.eq(Protocol.VLESS, vless.protocol)
+        Assert.eq("front.example.com", vless.tls.sni)
+        Assert.eq(TransportKind.WEBSOCKET, vless.transport.kind)
+        Assert.eq("/tunnel", vless.transport.path)
+        Assert.eq("cdn.example.com", vless.transport.host)
+        Assert.eq(EngineId.KOTLIN_PROXY, (EngineSelector.select(vless, setOf(EngineId.KOTLIN_PROXY)) as Selection.Success).engine)
+        Assert.contains(SingBoxConfig.build(vless)!!, "\"path\":\"/tunnel\"")
+
+        val shadowsocks = result.profiles.first { it.protocol == Protocol.SHADOWSOCKS }
+        Assert.eq("secret-pass", shadowsocks.credentials.password)
+        Assert.eq("aes-256-gcm", shadowsocks.fields["method"])
+        Assert.ok(result.issues.any { it.field == "clash-routing" && it.severity == Severity.WARNING })
+        Assert.ok(result.issues.any { it.field == "clash-providers" && it.severity == Severity.WARNING })
+        val exported = vless.export()
+        Assert.contains(exported, "proxies:")
+        Assert.eq("VLESS WebSocket", ConfigParser.parse(exported).first?.name)
+    }
+    t.test("Clash YAML inline proxy maps and list scalars are parsed safely") {
+        val yaml = """proxies: [{name: "Hysteria 2", type: hysteria2, server: hy.example.com, port: 443, password: "p,#w", alpn: [h3]}]"""
+        val result = ConfigParser.parse(yaml)
+        Assert.eq(1, result.profiles.size)
+        val profile = result.first!!
+        Assert.eq(Protocol.HYSTERIA2, profile.protocol)
+        Assert.eq("p,#w", profile.credentials.password)
+        Assert.eq(listOf("h3"), profile.tls.alpn)
+        Assert.eq(TransportKind.QUIC, profile.transport.kind)
+    }
+    t.test("Clash YAML WireGuard entries convert to the bundled wg.conf engine") {
+        val key = Encoding.base64Encode(ByteArray(32) { it.toByte() })
+        val yaml = """
+            proxies:
+              - name: WireGuard node
+                type: wireguard
+                server: wg.example.com
+                port: 51820
+                ip: 10.0.0.2/32
+                private-key: $key
+                public-key: $key
+                allowed-ips: [0.0.0.0/0]
+                dns: [1.1.1.1, 8.8.8.8]
+        """.trimIndent()
+        val result = ConfigParser.parse(yaml)
+        Assert.eq(1, result.profiles.size)
+        val profile = result.first!!
+        Assert.eq(Protocol.WIREGUARD, profile.protocol)
+        Assert.eq(ConfigFormat.WIREGUARD_CONF, profile.format)
+        Assert.contains(profile.raw, "AllowedIPs = 0.0.0.0/0")
+        Assert.eq(EngineId.WIREGUARD_TUNNEL, (EngineSelector.select(profile, setOf(EngineId.WIREGUARD_TUNNEL)) as Selection.Success).engine)
+    }
+    t.test("Surge/Loon/Shadowrocket Proxy sections import VLESS WebSocket and Shadowsocks") {
+        val ini = """
+            [Proxy]
+            "VLESS Node" = vless, edge.example.com, 443, username=11111111-2222-3333-4444-555555555555, tls=true, ws=true, ws-path=/tunnel, ws-headers="Host: cdn.example.com", sni=front.example.com
+            "SS Node" = ss, ss.example.com, 8388, encrypt-method=aes-256-gcm, password="p,#w"
+            [Proxy Group]
+            Auto = select, "VLESS Node", "SS Node"
+            [Rule]
+            FINAL,Auto
+        """.trimIndent()
+        Assert.eq(ConfigFormat.PROXY_INI, ProtocolDetector.detect(ini).format)
+        val result = ConfigParser.parse(ini, source = "surge-file", group = "iOS")
+        Assert.eq(2, result.profiles.size)
+        val vless = result.profiles.first { it.protocol == Protocol.VLESS }
+        Assert.eq("VLESS Node", vless.name)
+        Assert.eq(TransportKind.WEBSOCKET, vless.transport.kind)
+        Assert.eq("/tunnel", vless.transport.path)
+        Assert.eq("cdn.example.com", vless.transport.host)
+        Assert.eq("front.example.com", vless.tls.sni)
+        val ss = result.profiles.first { it.protocol == Protocol.SHADOWSOCKS }
+        Assert.eq("p,#w", ss.credentials.password)
+        Assert.eq("aes-256-gcm", ss.fields["method"])
+        Assert.ok(result.issues.any { it.message.contains("groups") && it.severity == Severity.WARNING })
+    }
+    t.test("Shadowrocket SSR INI entries import faithfully but remain connection-disabled") {
+        val ini = """
+            [General]
+            loglevel = notify
+            [Proxy]
+            "SSR Node" = ssr, ssr.example.com, 8443, encrypt-method=aes-256-cfb, password="s,#pw", protocol=auth_aes128_md5, protocol-param="user:token", obfs=tls1.2_ticket_auth, obfs-param=cdn.example.com
+        """.trimIndent()
+        val result = ConfigParser.parse(ini)
+        Assert.eq(1, result.profiles.size)
+        val profile = result.first!!
+        Assert.eq(Protocol.SHADOWSOCKS_R, profile.protocol)
+        Assert.eq("s,#pw", profile.credentials.password)
+        Assert.eq("auth_aes128_md5", profile.fields["protocol"])
+        Assert.eq("tls1.2_ticket_auth", profile.fields["obfs"])
+        Assert.eq("cdn.example.com", profile.fields["obfsparam"])
+        Assert.eq("user:token", profile.fields["protoparam"])
+        Assert.ok(EngineSelector.select(profile, setOf(EngineId.KOTLIN_PROXY, EngineId.LIBBOX)) is Selection.Unsupported)
+    }
+    t.test("Quantumult X server_local entries and INI subscriptions are converted safely") {
+        val ini = """
+            [server_local]
+            vless=qx.example.com:443, password=11111111-2222-3333-4444-555555555555, obfs=wss, obfs-host=front.example.com, obfs-uri=/x, tls-verification=false, tag=QX Node
+            trojan=trojan.example.com:443, password=trojan-secret, tag=Trojan QX
+        """.trimIndent()
+        val parsed = SubscriptionParser.parse(ini)
+        Assert.eq(ConfigFormat.SUBSCRIPTION, parsed.format)
+        Assert.eq(2, parsed.profiles.size)
+        val vless = parsed.profiles.first { it.protocol == Protocol.VLESS }
+        Assert.eq("QX Node", vless.name)
+        Assert.eq(TransportKind.WEBSOCKET, vless.transport.kind)
+        Assert.eq("/x", vless.transport.path)
+        Assert.eq("front.example.com", vless.tls.sni)
+        Assert.eq(true, vless.tls.allowInsecure)
+        Assert.eq("trojan-secret", parsed.profiles.first { it.protocol == Protocol.TROJAN }.credentials.password)
+    }
+    t.test("unsupported Clash proxy types are skipped with a warning") {
+        val result = ConfigParser.parse("proxies:\n  - name: old node\n    type: ssr\n    server: old.example.com\n    port: 443\n")
+        Assert.ok(result.profiles.isEmpty())
+        Assert.ok(result.issues.any { it.message.contains("ssr") && it.severity == Severity.WARNING })
+        Assert.ok(result.issues.any { it.severity == Severity.ERROR })
+    }
+    t.test("Clash Reality is gated to libbox and XHTTP is never misrouted as TCP") {
+        val realityYaml = """
+            proxies:
+              - name: Reality node
+                type: vless
+                server: reality.example.com
+                port: 443
+                uuid: 11111111-2222-3333-4444-555555555555
+                tls: true
+                network: tcp
+                reality-opts:
+                  public-key: PUBLICKEY
+                  short-id: abcd
+        """.trimIndent()
+        val reality = ConfigParser.parse(realityYaml).first!!
+        Assert.eq("PUBLICKEY", reality.tls.realityPublicKey)
+        Assert.eq("reality", reality.fields["security"])
+        Assert.ok(EngineSelector.select(reality, setOf(EngineId.KOTLIN_PROXY)) is Selection.Unsupported)
+        Assert.eq(EngineId.LIBBOX, (EngineSelector.select(reality, setOf(EngineId.LIBBOX)) as Selection.Success).engine)
+
+        val xhttpYaml = """
+            proxies:
+              - name: XHTTP node
+                type: vless
+                server: x.example.com
+                port: 443
+                uuid: 11111111-2222-3333-4444-555555555555
+                network: xhttp
+        """.trimIndent()
+        val xhttp = ConfigParser.parse(xhttpYaml).first!!
+        Assert.eq(TransportKind.XHTTP, xhttp.transport.kind)
+        Assert.ok(EngineSelector.select(xhttp, setOf(EngineId.KOTLIN_PROXY, EngineId.LIBBOX)) is Selection.Unsupported)
     }
 
     // ---------------- Config parsing ----------------
@@ -187,6 +388,30 @@ fun suite(): Int {
         Assert.eq(9000, lp.serverPort)
         val ss2022 = "ss://" + Encoding.base64Encode("2022-blake3-aes-128-gcm:pass".toByteArray(), urlSafe = true, padding = false) + "@h:443#s"
         Assert.eq(Protocol.SHADOWSOCKS_2022, ConfigParser.parseSingle(ss2022).first!!.protocol)
+    }
+    t.test("ShadowsocksR links import as config-only and never select a false engine") {
+        val password = Encoding.base64Encode("secret:pw".toByteArray(), urlSafe = true, padding = false)
+        val obfsParam = Encoding.base64Encode("cdn.example.com".toByteArray(), urlSafe = true, padding = false)
+        val protocolParam = Encoding.base64Encode("user:token".toByteArray(), urlSafe = true, padding = false)
+        val remarks = Encoding.base64Encode("Shadowrocket SSR".toByteArray(), urlSafe = true, padding = false)
+        val payload = "ssr.example.com:443:auth_aes128_md5:aes-256-cfb:tls1.2_ticket_auth:$password" +
+            "/?obfsparam=$obfsParam&protoparam=$protocolParam&remarks=$remarks"
+        val link = "ssr://${Encoding.base64Encode(payload.toByteArray(), urlSafe = true, padding = false)}"
+        val profile = ConfigParser.parseSingle(link).first!!
+        Assert.eq(Protocol.SHADOWSOCKS_R, profile.protocol)
+        Assert.eq("Shadowrocket SSR", profile.name)
+        Assert.eq("ssr.example.com", profile.server)
+        Assert.eq(443, profile.serverPort)
+        Assert.eq("secret:pw", profile.credentials.password)
+        Assert.eq("aes-256-cfb", profile.fields["method"])
+        Assert.eq("tls1.2_ticket_auth", profile.fields["obfs"])
+        Assert.eq("cdn.example.com", profile.fields["obfsparam"])
+        Assert.eq("user:token", profile.fields["protoparam"])
+        Assert.eq(link, profile.export())
+        Assert.ok(EngineSelector.select(profile, setOf(EngineId.KOTLIN_PROXY, EngineId.LIBBOX)) is Selection.Unsupported)
+        val subscription = SubscriptionParser.parse(link)
+        Assert.eq(1, subscription.profiles.size)
+        Assert.eq(Protocol.SHADOWSOCKS_R, subscription.first!!.protocol)
     }
     t.test("unsupported Shadowsocks plugin is preserved but connection is refused") {
         val link = "ss://" + Encoding.base64Encode("aes-256-gcm:secret".toByteArray(), urlSafe = true, padding = false) +
@@ -285,6 +510,21 @@ fun suite(): Int {
         val result = SubscriptionParser.parse(json)
         Assert.eq(1, result.profiles.size)
         Assert.eq(Protocol.SING_BOX_JSON, result.profiles[0].protocol)
+    }
+    t.test("Clash YAML subscription is imported as individual proxy profiles") {
+        val yaml = """
+            proxies:
+              - name: Subscription node
+                type: trojan
+                server: node.example.com
+                port: 443
+                password: sub-secret
+        """.trimIndent()
+        val result = SubscriptionParser.parse(yaml)
+        Assert.eq(ConfigFormat.SUBSCRIPTION, result.format)
+        Assert.eq(1, result.profiles.size)
+        Assert.eq(Protocol.TROJAN, result.profiles.single().protocol)
+        Assert.eq("sub-secret", result.profiles.single().credentials.password)
     }
 
     // ---------------- Engine selection ----------------

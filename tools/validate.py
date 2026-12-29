@@ -18,6 +18,7 @@ REQUIRED_FILES = [
     "gradle/DEPENDENCY_PINS.md", "app/src/main/AndroidManifest.xml",
     "docs/AUDIT.md", "docs/RESEARCH.md", "docs/ARCHITECTURE.md", "docs/PROTOCOL_MATRIX.md",
     "docs/DEPENDENCIES.md", "docs/TEST_RESULTS.md", "docs/LIMITATIONS.md", "docs/PLAN.md",
+    "docs/RELEASE_SIGNING.md",
     ".github/workflows/pr.yml", ".github/workflows/debug.yml", ".github/workflows/release.yml",
     ".github/actions/setup-android/action.yml",
 ]
@@ -106,6 +107,24 @@ def check_sources() -> None:
         for line in text.splitlines():
             if line.strip().startswith("- uses:") and "@" not in line and "./" not in line:
                 warnings.append(f"unpinned action in {wf.name}: {line.strip()}")
+
+    release_workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    for required in [
+        "environment: release-signing",
+        "secrets.SIGNING_KEYSTORE_BASE64",
+        "secrets.SIGNING_STORE_PASSWORD",
+        "secrets.SIGNING_KEY_ALIAS",
+        "secrets.SIGNING_KEY_PASSWORD",
+        "verify --verbose --print-certs",
+        "Signer #1 certificate SHA-256 digest:",
+        "dist/app-universal-release.apk",
+    ]:
+        if required not in release_workflow:
+            errors.append(f"release signing workflow is missing: {required}")
+    for private_workflow in ("pr.yml", "debug.yml"):
+        text = (ROOT / ".github/workflows" / private_workflow).read_text(encoding="utf-8")
+        if "SIGNING_KEYSTORE_BASE64" in text or "SIGNING_KEY_PASSWORD" in text:
+            errors.append(f"release signing secrets must not be exposed to {private_workflow}")
 
 check_security()
 if not SECURITY_ONLY:

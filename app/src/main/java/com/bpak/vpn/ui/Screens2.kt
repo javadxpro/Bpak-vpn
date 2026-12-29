@@ -386,14 +386,40 @@ object SettingsScreen : ScreenFactory {
         val settings = Container.settings
         root.addView(activity.heading("Settings", 20f))
         root.addView(activity.section("Appearance"))
-        root.addView(activity.toggle("Follow system dark/light theme", settings.followSystemTheme) {
-            settings.followSystemTheme = it
-            activity.toast("Reopen the app to apply the theme")
+        root.addView(activity.body("Choose System, Light or Dark. Theme changes apply immediately.", 12f, true))
+        val appearanceGroup = RadioGroup(activity).apply {
+            orientation = RadioGroup.HORIZONTAL
+            setPadding(0, activity.dp(4), 0, activity.dp(4))
+        }
+        val appearanceOptions = listOf("System", "Light", "Dark")
+        val appearanceRadios = appearanceOptions.map { label ->
+            RadioButton(activity).apply {
+                text = label
+                textSize = 13f
+                setTextColor(Theme.current.text)
+                id = View.generateViewId()
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }.also { appearanceGroup.addView(it) }
+        }
+        val selectedAppearance = when {
+            settings.followSystemTheme -> 0
+            settings.darkTheme -> 2
+            else -> 1
+        }
+        appearanceRadios[selectedAppearance].isChecked = true
+        appearanceGroup.setOnCheckedChangeListener { _, checkedId ->
+            val selected = appearanceRadios.indexOfFirst { it.id == checkedId }
+            if (selected < 0) return@setOnCheckedChangeListener
+            settings.followSystemTheme = selected == 0
+            settings.darkTheme = selected == 2
+            activity.recreate()
+        }
+        root.addView(appearanceGroup)
+        root.addView(activity.section("Accessibility"))
+        root.addView(activity.toggle("Reduce motion", settings.reduceMotion) {
+            settings.reduceMotion = it
         })
-        root.addView(activity.toggle("Force dark theme", settings.darkTheme) {
-            settings.darkTheme = it
-            activity.toast("Reopen the app to apply the theme")
-        })
+        root.addView(activity.body("Disables decorative screen transitions, button scaling and continuous status animation. Android's system animation setting is respected too.", 11f, true))
         root.addView(activity.section("Connection"))
         root.addView(activity.toggle("Connect automatically when the app opens", settings.autoConnectOnStart) {
             settings.autoConnectOnStart = it

@@ -288,6 +288,9 @@ class SettingsRepository(private val vault: SecureStore, context: Context) {
     var verboseLogs: Boolean
         get() = prefs.getBoolean("verbose_logs", false)
         set(value) { prefs.edit().putBoolean("verbose_logs", value).apply() }
+    var reduceMotion: Boolean
+        get() = prefs.getBoolean("reduce_motion", false)
+        set(value) { prefs.edit().putBoolean("reduce_motion", value).apply() }
 }
 
 object Container {

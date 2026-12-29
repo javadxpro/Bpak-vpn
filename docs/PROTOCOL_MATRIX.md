@@ -37,6 +37,7 @@ or Android type-checking. No row claims integration testing on a device.
 | Trojan over WebSocket | Bundled Kotlin engine | `trojan://…type=ws` | Password | **Implemented** for the bundled WS subset | parse unit; engine type-checked |
 | Shadowsocks (AEAD) | Bundled Kotlin engine | SIP002 `ss://` / supported legacy form; AES-GCM and API-28+ ChaCha20-Poly1305 | Method + password | **Implemented** for supported AEAD methods | parse unit; engine type-checked |
 | Shadowsocks 2022 | libbox | `ss://` with `2022-blake3-*`; not supported by Kotlin engine | Identity PSKs | **Via libbox (build unverified)** | detection unit; no runtime test |
+| ShadowsocksR | None in this build | `ssr://` URI and Shadowrocket `[Proxy]` entries are parsed and round-trip preserved; protocol/cipher/obfs parameters are retained | Password + protocol-specific parameters | **Config only; connection is refused because no SSR engine is registered** | URI parsing, subscription import, INI conversion, round-trip, and unsupported selection unit-tested |
 | SOCKS4 | Bundled Kotlin engine | `socks4://` | Optional user ID | **Implemented** | detection and config unit; engine type-checked |
 | SOCKS5 | Bundled Kotlin engine | `socks5://`, `socks://` | None or user/password | **Implemented** | parse/selection unit; engine type-checked |
 | HTTP proxy (CONNECT) | Bundled Kotlin engine | `http://` | Optional Basic proxy auth | **Implemented** | parse unit; engine type-checked |
@@ -56,7 +57,21 @@ or Android type-checking. No row claims integration testing on a device.
 | DNS tunneling (dnstt/VayDNS/MasterDNS) | Dedicated Go engine | URI formats may be detected; no engine | Tunnel key | Not implemented | detection + selection unit |
 | sing-box JSON | libbox | Raw JSON, including supported outbounds/endpoints; app merges the TUN inbound and related options | As document | **Via libbox (build unverified)** | generation/merge unit |
 | V2Ray/Xray JSON | Limited single-outbound converter to libbox | A subset of single-outbound VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP and supported TCP/WS/gRPC/HTTP/HTTPUpgrade/QUIC settings; multi-outbound routing and unsupported transports/settings are rejected, not silently dropped | As document | **Via libbox (limited converter; build unverified)** | VLESS REALITY/Vision and WS conversion tested; routing/mKCP rejection tested |
-| Clash YAML | No converter/engine | `proxies:` YAML is detected and preserved | As document | Config only | detection unit |
+| Clash/Mihomo/Stash-compatible YAML | Bundled Kotlin engine for supported TCP/WS nodes; libbox for its supported transports when present | Safe, dependency-free parser imports common `vless`, `vmess`, `trojan`, `ss`, `socks5`, `http`, `hysteria`, `hysteria2`, `tuic`, `anytls`, `naive`, `ssh`, and `wireguard` proxy entries as individual profiles. WireGuard entries are converted to `.conf`. This is a shared YAML subset, not a full Stash runtime/parser. Proxy groups/rules, remote providers, YAML anchors, plugin modes, `ssr`, and unknown types are not translated; warnings are surfaced. | **Implemented for supported proxy-entry subset**; each profile still needs an available engine. libbox-only nodes remain unavailable in APKs that omit the AAR. | YAML block/inline parsing, WS/TLS mapping, import/export round-trip, unsupported-type warning, WireGuard conversion and engine selection unit-tested |
+| Shadowrocket/Surge/Loon Proxy INI | Depends on imported endpoint protocol; no policy/group execution | Local `[Proxy]` and `[Proxies]` entries for supported URI-convertible protocols become individual endpoint profiles. Supported SSR entries are retained as config-only. Groups, policies, rules, scripts, remote resources, and unsupported options are omitted and warned. | **Implemented for local endpoint subset only**; this is format conversion, not a Shadowrocket/Surge/Loon runtime. | VLESS WebSocket/TLS, Shadowsocks and SSR entries, option quoting, group-loss warnings, and SSR no-engine refusal unit-tested |
+| Quantumult X INI | Depends on imported endpoint protocol; no policy/group execution | Local `[server_local]` entries for supported protocols become individual endpoint profiles. Policy groups, filter rules, rewrite/mitm scripts, and remote resources are not interpreted. | **Implemented for local endpoint subset only**; this is format conversion, not a Quantumult X runtime. | VLESS WebSocket and Trojan import plus subscription splitting unit-tested |
+
+## Client-app import scope
+
+Imports are content-based, not integrations with the source apps. V2RayNG,
+NekoBox, Hiddify, v2rayTun, V2Box and FoXray can be used as sources when they
+export one of the supported standard share URIs, V2Ray/sing-box JSON documents,
+or subscription bodies. Stash is covered only by the shared Clash-compatible
+YAML subset. Shadowrocket/Surge/Loon and Quantumult X are covered only by their
+local endpoint sections described above. Private app databases, account sync,
+app-specific encrypted backups and remote scripts/policy resources are not imported. Hiddify `install-config`/`add-profile`/`import` links with an HTTP(S) `url` are recognized and saved as subscriptions; they are never fetched automatically.
+The supported import of a configuration does not imply that a compatible
+runtime is bundled or that the source app's behavior is reproduced.
 
 ## Engine capability summary
 
@@ -69,14 +84,17 @@ or Android type-checking. No row claims integration testing on a device.
 
 ## Actual test and build evidence (2026-12-16)
 
-- The latest local `tools/verify.sh` run passed **51/51** dependency-free JVM
+- The latest local `tools/verify.sh` run passed **62/62** dependency-free JVM
   tests, Android Kotlin type-checking, and source validation with zero errors or
   warnings. The only compiler warnings observed were deprecations for
   `android.hardware.Camera`.
-- The tests cover parsing/detection, OpenVPN multiple remotes and inline TLS
-  material, conversion of supported OpenVPN/V2Ray/Hysteria/Naive configurations,
-  unsupported-feature rejection, engine selection, subscriptions, routing,
-  DNS/packet codecs, connection state, redaction and serialization.
+- The tests cover parsing/detection, Clash/Mihomo/Stash-compatible block and
+  inline YAML entries, Proxy INI and Quantumult X imports, ShadowsocksR
+  config-only round-tripping and engine refusal, routing/provider-loss warnings,
+  WireGuard YAML conversion, OpenVPN multiple
+  remotes and inline TLS material, supported OpenVPN/V2Ray/Hysteria/Naive
+  conversion, unsupported-feature rejection, engine selection, subscriptions,
+  routing, DNS/packet codecs, connection state, redaction and serialization.
 - The verified v0.1.4 CI runs built APKs with the real WireGuard AAR. No CI run
   has yet validated this branch's new libbox AAR build or APK packaging. The
   build script adds `with_grpc` because the pinned upstream source gates gRPC
