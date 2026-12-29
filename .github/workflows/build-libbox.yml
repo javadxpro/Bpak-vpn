@@ -1,0 +1,67 @@
+name: Build bundled sing-box libbox engine
+
+# Reproducibly builds the GPL-3.0 libbox AAR from the exact upstream source
+# commit used by release APKs. The release workflow calls the same composite
+# action; debug and PR builds omit this optional AAR so the app APK can still be
+# compiled and tested independently of the native libbox source build.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Upstream sing-box tag (must equal the reviewed pin below)'
+        required: false
+        default: 'v1.14.9'
+
+permissions:
+  contents: read
+
+env:
+  SING_BOX_REF: v1.14.9
+  SING_BOX_COMMIT: 45705f2fd5aaece9b64ee55802b5ec04e658c6a0
+  GO_VERSION: '1.26.0'
+  GOMOBILE_VERSION: 'v0.1.12'
+  NDK_VERSION: '28.0.13004108'
+
+jobs:
+  libbox:
+    name: Build GPL-3.0 libbox AAR from source
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Reject any ref other than the reviewed pin
+        env:
+          REQUESTED_REF: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REQUESTED_REF" ] && [ "$REQUESTED_REF" != "$SING_BOX_REF" ]; then
+            echo "::error::Only the reviewed ref $SING_BOX_REF is allowed (got $REQUESTED_REF). Review and update the source pin before changing it."
+            exit 2
+          fi
+
+      - uses: ./.github/actions/build-libbox
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          gomobile-version: ${{ env.GOMOBILE_VERSION }}
+          ndk-version: ${{ env.NDK_VERSION }}
+          sing-box-ref: ${{ env.SING_BOX_REF }}
+          sing-box-commit: ${{ env.SING_BOX_COMMIT }}
+
+      - name: Add artifact checksum
+        run: sha256sum app/libs/libbox.aar > app/libs/libbox.aar.sha256
+
+      - name: Upload source-built AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: libbox-aar-${{ env.SING_BOX_REF }}-${{ env.SING_BOX_COMMIT }}
+          path: |
+            app/libs/libbox.aar
+            app/libs/libbox.aar.sha256
+          if-no-files-found: error
