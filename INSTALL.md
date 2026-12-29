@@ -6,20 +6,13 @@
 - No root access.
 - A user-provided VPN/proxy configuration (share link/subscription, Clash/Mihomo/Stash YAML subset, Shadowrocket/Surge/Loon `[Proxy]` INI subset, Quantumult X `server_local`, `.ovpn`, `wg.conf`, sing-box/V2Ray JSON, file or QR code).
 - The already-published v0.2.2 universal release includes the pinned WireGuard tunnel AAR and accepts `[Interface]`/`[Peer]` `.conf` profiles; device/server operation has not been integration-tested. It does not include libbox.
-- The v0.2.3 branch build adds a validated subset of self-contained `wireguard://` links and passed CI as an unsigned Actions artifact, not a published release. Download it from the [successful v0.2.3 Actions run](https://github.com/javadxpro/Bpak-vpn/actions/runs/52524310812). The libbox AAR/TUN adapter remains unverified and is intentionally omitted; other specialized engines are not bundled. See the compatibility matrix.
+- The v0.2.3 build adds a validated subset of self-contained `wireguard://` links. Its signed universal APK is in a [GitHub draft release](https://github.com/javadxpro/Bpak-vpn/releases/tag/untagged-623ff6257ab6b35a174b), not a published release; the libbox AAR/TUN adapter remains unverified and is intentionally omitted. See the compatibility matrix.
 
 ## Install from a release
 
-1. Download `BpakVPN-v0.2.2-universal-unsigned.apk` from the already-published [v0.2.2 release](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.2), or download the v0.2.3 unsigned artifact from its successful Actions run. Both are universal across arm64-v8a, armeabi-v7a, x86, and x86_64; neither includes libbox.
-2. Verify the unsigned download using the `SHA256SUMS.txt` shipped with that exact asset/artifact.
-3. The APK is unsigned, so sign it with your keystore before installing. Future signed GitHub releases should not be re-signed. For a new key, Android SDK Build Tools provide `keytool` and `apksigner`:
-   ```
-   keytool -genkeypair -v -keystore my-release.jks -alias bpak -keyalg RSA -keysize 4096 -validity 10000
-   apksigner sign --ks my-release.jks --ks-key-alias bpak --out Bpak-vpn-signed.apk BpakVPN-v0.2.2-universal-unsigned.apk
-   # For the Actions artifact, substitute BpakVPN-v0.2.3-universal-unsigned.apk.
-   apksigner verify --verbose Bpak-vpn-signed.apk
-   ```
-   Keep a secure backup of your keystore; never commit it or share its passwords. Only APKs signed with the same key can update this release package in place.
+1. Download `BpakVPN-v0.2.3-universal-signed.apk` from the [v0.2.3 draft release](https://github.com/javadxpro/Bpak-vpn/releases/tag/untagged-623ff6257ab6b35a174b), or download `BpakVPN-v0.2.2-universal-unsigned.apk` from the already-published [v0.2.2 release](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.2). The v0.2.3 draft APK is already signed; the v0.2.2 asset is unsigned. Both are universal across arm64-v8a, armeabi-v7a, x86, and x86_64 and omit libbox.
+2. Verify the download using the `SHA256SUMS.txt` shipped with that exact release asset.
+3. Install the v0.2.3 signed APK as-is; **do not re-sign it**. If you choose the unsigned v0.2.2 APK instead, sign that file locally with Android SDK Build Tools before installing. Keep a secure backup of your keystore; never commit it or share its passwords. Only APKs signed with the same key can update an installation in place.
 4. Enable "Install unknown apps" for the file manager/browser you use, then install the signed APK:
    ```
    adb install -r Bpak-vpn-signed.apk

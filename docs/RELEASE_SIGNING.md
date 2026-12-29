@@ -2,7 +2,7 @@
 
 Release APKs are signed by the `Release build` workflow using one persistent Android keystore. The workflow signs the universal APK and ABI-split APKs with the same Gradle signing configuration, verifies their signer-certificate SHA-256 fingerprints match, and publishes the fingerprint as `SIGNING_CERT_SHA256.txt`.
 
-The v0.2.2 release is already published unsigned and is not changed by this workflow update. The v0.2.3 branch artifact is also intentionally unsigned and is not a published release. Later signed releases use the persistent key; PR/debug workflows do not receive it, and debug APKs use the separate `.debug` application ID.
+The v0.2.2 release is already published unsigned and is not changed by this workflow update. The v0.2.3 signed universal APK was verified in CI and attached to a draft release; the draft is not published. The original v0.2.3 Actions artifact remains unsigned. Later signed releases use the protected `release-signing` environment; PR/debug workflows do not receive its secrets, and debug APKs use the separate `.debug` application ID.
 
 ## 1. Choose the signing key
 

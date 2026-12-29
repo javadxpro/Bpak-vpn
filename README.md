@@ -45,9 +45,9 @@ sing-box-only wrapper.
 - **Security**: AES-256-GCM Android Keystore vault, no backups, redacted
   user-exportable diagnostic logs, no telemetry/analytics/ads, no hardcoded
   credentials, pinned dependencies.
-- **CI verification**: v0.2.2 is already published unsigned. The v0.2.3
-  workflow successfully built and uploaded an unsigned universal APK for the
-  Kotlin + WireGuard subset; no release/tag was overwritten or published.
+- **CI verification**: v0.2.2 is already published unsigned. CI also built
+  and signature-verified `BpakVPN-v0.2.3-universal-signed.apk`, then attached it
+  to a v0.2.3 **draft** release. The draft has not been published.
 
 See the [protocol compatibility matrix](docs/PROTOCOL_MATRIX.md) before assuming
 a protocol works. "Config only" and "Via libbox" rows are **not** implemented
@@ -60,23 +60,26 @@ provides an unsigned universal release-variant APK for arm64-v8a, armeabi-v7a,
 x86, and x86_64. It is not modified by this task. It omits the optional GPL-3.0
 libbox AAR, so libbox-only protocols are unavailable.
 
-The current branch's [v0.2.3 Actions run](https://github.com/javadxpro/Bpak-vpn/actions/runs/52524310812)
-built and uploaded an unsigned universal APK artifact (not a release). It
-includes the Kotlin proxy and WireGuard engines, including the validated
-`wireguard://` subset; libbox is intentionally excluded pending runtime
-integration. The artifact is temporary (30-day retention); open the run and use
-its Artifacts section to download it. Future signed releases continue to use
-the protected `release-signing` environment; see [release signing setup](docs/RELEASE_SIGNING.md).
-Diagnostics can save redacted
-logs to Documents; secret redaction is best-effort, so review reports before
-sharing. The app has not been validated on physical Android hardware.
+The [v0.2.3 draft release](https://github.com/javadxpro/Bpak-vpn/releases/tag/untagged-623ff6257ab6b35a174b)
+contains `BpakVPN-v0.2.3-universal-signed.apk`, its checksum, and the signing
+certificate fingerprint. It is a **draft**, not a published release; the
+[signing workflow](https://github.com/javadxpro/Bpak-vpn/actions/runs/52623647754)
+verified the signed release APKs before creating it. The v0.2.3 build includes
+the Kotlin proxy and WireGuard engines, including the validated `wireguard://`
+subset; libbox is intentionally excluded pending runtime integration. The
+separate [unsigned Actions artifact](https://github.com/javadxpro/Bpak-vpn/actions/runs/52524310812)
+remains available for 30 days. Future releases continue to use the protected
+`release-signing` environment; see [release signing setup](docs/RELEASE_SIGNING.md).
+Diagnostics can save redacted logs to Documents; secret redaction is best-effort,
+so review reports before sharing. The app has not been validated on physical
+Android hardware.
 
 ## Verification status
 
 | Status | Result |
 | --- | --- |
 | Implemented | Yes (see feature list above) |
-| Compiled | v0.2.3 universal release build passed in CI; unsigned APK artifact uploaded. libbox AAR/runtime and physical-device behavior remain unverified |
+| Compiled | v0.2.3 signed universal APK built and signature-verified in CI; attached to a draft release. libbox AAR/runtime and physical-device behavior remain unverified |
 | Unit-tested | **Yes** — 64/64 pure-JVM tests in this workspace |
 | Integration-tested | **No** — no controlled VPN/proxy server test |
 | Verified on physical Android hardware | **No** |
@@ -110,9 +113,9 @@ application without an Android SDK. Full instructions: [INSTALL.md](INSTALL.md).
 Implemented + locally type-checked + unit-tested: parsing, detection, validation,
 engine selection (including the WireGuard adapter and URI converter), routing,
 lifecycle, packet/DNS codecs, redaction and storage. `tools/verify.sh` passes
-64/64 pure-JVM tests and type-checks all Android sources. The v0.2.3 unsigned
-APK build passed CI, and its unsigned artifact was uploaded; no libbox AAR is
-included. WireGuard backend/DNS
+64/64 pure-JVM tests and type-checks all Android sources. CI built and
+signature-verified the v0.2.3 APK and attached it to a draft release; no libbox
+AAR is included. WireGuard backend/DNS
 work is dispatched off the main thread, and the app waits for `GoBackend`
 statistics to show a peer handshake before reporting `CONNECTED`.
 **Not** integration-tested against a real VPN server, **not** installed on an

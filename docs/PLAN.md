@@ -19,8 +19,8 @@
 | 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done; exported diagnostics are explicit, do not add the raw profile, use best-effort secret redaction, and may include server hostname/IP | `SecureStore.kt`, `Redaction.kt`, manifest |
 | 9 | Automated unit tests | 64 passing in latest local verification | `VerifyMain.kt`, `TEST_RESULTS.md` |
 | 9 | Instrumented / controlled-server integration tests | **Not done** | highest priority next milestone |
-| 10 | GitHub Actions PR / debug / release | v0.2.3 PR validation, debug build and unsigned universal APK workflow passed (runs `52524321108`, `52524310697`, `52524310812`); the APK/checksum/engine manifest are in a 30-day Actions artifact. | `.github/workflows/`, `.github/actions/build-libbox/` |
-| 10 | Release APK, SHA-256, release notes, GitHub Release | v0.2.2 universal release APK is published unsigned; v0.2.3 is an unsigned Actions artifact, not a GitHub Release. Both omit optional libbox; no physical-device verification. | `release.yml`, `build-unsigned-v0.2.3.yml`, release `v0.2.2` |
+| 10 | GitHub Actions PR / debug / release | v0.2.3 PR validation, debug, unsigned universal APK and signed draft workflows passed (runs `52623656195`, `52623647624`, `52623647790`, `52623647754`). | `.github/workflows/`, `.github/actions/build-libbox/` |
+| 10 | Release APK, SHA-256, release notes, GitHub Release | v0.2.2 universal release APK remains published unsigned. A signed v0.2.3 universal APK and checksums are attached to a **draft**, not published, release. Both versions omit optional libbox; no physical-device verification. | `release.yml`, `build-signed-draft-v0.2.3.yml`, release `v0.2.2` |
 
 ## Next milestones (in priority order)
 

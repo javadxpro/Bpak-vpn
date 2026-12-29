@@ -30,7 +30,7 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | Android resource/manifest validity with aapt2 | PASS — manual AAPT2 compile/link of app resources and manifest |
 | Gradle `assembleDebug` / `assembleRelease` on this branch | PASS in CI for commit `14549295651f49d71c604af91da3b7fdd84d41ab` |
 | APK produced locally | NO — local Gradle distribution/Android SDK are not installed in this sandbox |
-| APK produced in CI | v0.2.2 universal unsigned APK was published; v0.2.3 universal unsigned APK passed signature checks and was uploaded as a 30-day Actions artifact; both omit libbox |
+| APK produced in CI | v0.2.2 universal unsigned APK was published; v0.2.3 universal APK was signed and verified, then attached to a draft release. The separate unsigned v0.2.3 artifact also passed its unsigned check; both v0.2.3 builds omit libbox |
 
 Unit test coverage (64 tests): JSON/Base64 codecs; protocol detection and
 parsing for targeted URI/document formats; Hiddify install-link recognition as
@@ -68,7 +68,7 @@ unsigned for maintainer signing; no VPN traffic or real-peer behavior has been
 validated on a physical device. The v0.2.0 debug prerelease remains at
 <https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.0>.
 
-### v0.2.3 branch build (observed)
+### v0.2.3 builds (observed)
 
 Commit `14549295651f49d71c604af91da3b7fdd84d41ab` passed PR validation,
 debug build, and the dedicated unsigned universal release workflow. The
@@ -83,12 +83,24 @@ artifact. The artifact is available for 30 days from the run page.
 | Debug build | `52524310697` | **PASS** | source validation, unit tests, debug APK assembly and asset upload |
 | Universal unsigned release build | `52524310812` | **PASS** | source/security validation, unit tests, release assembly, unsigned verification and artifact upload |
 
-Download the artifact from
-<https://github.com/javadxpro/Bpak-vpn/actions/runs/52524310812>. The build is
-not a published v0.2.3 GitHub Release and does not modify v0.2.2. It has not
-been installed or tested on physical hardware. The sandbox could observe the
+Download the unsigned artifact from
+<https://github.com/javadxpro/Bpak-vpn/actions/runs/52524310812>. That artifact
+is not itself a published release and does not modify v0.2.2. It has not been
+installed or tested on physical hardware. The sandbox could observe the
 successful upload but could not retrieve the binary from GitHub's artifact
 storage endpoint; the run's **Artifacts** section is the download path.
+
+The follow-up signing workflow built `BpakVPN-v0.2.3-universal-signed.apk`,
+verified the signatures on the release APKs and confirmed a common certificate
+fingerprint, then attached the universal APK, checksum, fingerprint, engine
+manifest and notice to a **draft** GitHub Release. The draft has not been
+published and does not imply device/peer testing.
+
+| Workflow | Run ID | Result | What ran |
+| --- | --- | --- | --- |
+| Signed v0.2.3 draft release | `52623647754` | **PASS** | source/security validation, unit tests, signed release build, APK signature verification and draft asset upload |
+
+Draft release: <https://github.com/javadxpro/Bpak-vpn/releases/tag/untagged-623ff6257ab6b35a174b>.
 
 ### Historical CI verification (observed)
 
