@@ -6,11 +6,11 @@ on:
     types: [ opened, synchronize, reopened ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    if: github.event.pull_request.head.ref == 'arena/fda821a2-bpak-vpn'
+    if: github.event.pull_request.head.ref == 'arena/fda821a2-bpak-vpn' && github.event.pull_request.head.repo.full_name == github.repository
     name: Test and build unsigned universal APK
     runs-on: ubuntu-latest
     timeout-minutes: 100
@@ -48,12 +48,28 @@ jobs:
             find app/build/outputs/apk -type f -name '*.apk' -print
             exit 1
           fi
+          unzip -t "${apks[0]}" >/dev/null
+          apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          if [[ ! -x "$apksigner" ]]; then
+            echo "::error::apksigner is missing; cannot verify unsigned status"
+            exit 1
+          fi
+          set +e
+          "$apksigner" verify "${apks[0]}" >/dev/null 2>&1
+          verify_status=$?
+          set -e
+          if [[ "$verify_status" -eq 0 ]]; then
+            echo "::error::APK unexpectedly has a valid signature"
+            exit 1
+          fi
+          echo "Confirmed: APK is structurally valid and not signed."
           cp "${apks[0]}" dist/BpakVPN-v0.2.2-universal-unsigned.apk
           cd dist
           sha256sum BpakVPN-v0.2.2-universal-unsigned.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload unsigned release artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: bpak-vpn-v0.2.2-universal-unsigned
@@ -62,3 +78,15 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+
+      - name: Attach unsigned APK to the v0.2.2 draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          is_draft="$(gh release view v0.2.2 --json isDraft --jq '.isDraft')"
+          if [[ "$is_draft" != "true" ]]; then
+            echo "::error::v0.2.2 is not a draft; refusing to overwrite a published release"
+            exit 1
+          fi
+          gh release upload v0.2.2 dist/BpakVPN-v0.2.2-universal-unsigned.apk dist/SHA256SUMS.txt --clobber
