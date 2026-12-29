@@ -6,7 +6,7 @@
 - No root access.
 - A user-provided VPN/proxy configuration (share link/subscription, Clash/Mihomo/Stash YAML subset, Shadowrocket/Surge/Loon `[Proxy]` INI subset, Quantumult X `server_local`, `.ovpn`, `wg.conf`, sing-box/V2Ray JSON, file or QR code).
 - The already-published v0.2.2 universal release includes the pinned WireGuard tunnel AAR and accepts `[Interface]`/`[Peer]` `.conf` profiles; device/server operation has not been integration-tested. It does not include libbox.
-- The v0.2.3 branch build adds a validated subset of self-contained `wireguard://` links and is distributed as an unsigned Actions artifact, not a published release. The libbox AAR/TUN adapter remains unverified and is intentionally omitted; other specialized engines are not bundled. See the compatibility matrix.
+- The v0.2.3 branch build adds a validated subset of self-contained `wireguard://` links and passed CI as an unsigned Actions artifact, not a published release. Download it from the [successful v0.2.3 Actions run](https://github.com/javadxpro/Bpak-vpn/actions/runs/52524310812). The libbox AAR/TUN adapter remains unverified and is intentionally omitted; other specialized engines are not bundled. See the compatibility matrix.
 
 ## Install from a release
 
@@ -16,6 +16,7 @@
    ```
    keytool -genkeypair -v -keystore my-release.jks -alias bpak -keyalg RSA -keysize 4096 -validity 10000
    apksigner sign --ks my-release.jks --ks-key-alias bpak --out Bpak-vpn-signed.apk BpakVPN-v0.2.2-universal-unsigned.apk
+   # For the Actions artifact, substitute BpakVPN-v0.2.3-universal-unsigned.apk.
    apksigner verify --verbose Bpak-vpn-signed.apk
    ```
    Keep a secure backup of your keystore; never commit it or share its passwords. Only APKs signed with the same key can update this release package in place.

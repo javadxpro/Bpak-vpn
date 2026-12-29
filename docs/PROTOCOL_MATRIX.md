@@ -2,8 +2,8 @@
 
 Status reflects source and build evidence available on 2026-12-16. The already-
 published v0.2.2 universal APK is unsigned and includes the Kotlin proxy and
-WireGuard engines but omits libbox. The v0.2.3 branch workflow builds an unsigned
-Actions artifact with the same verified engine set plus the validated
+WireGuard engines but omits libbox. The v0.2.3 branch workflow successfully built and uploaded an unsigned
+Actions artifact with the Kotlin + WireGuard engine set plus the validated
 `wireguard://` URI subset. Neither APK has been validated on a physical device.
 
 ## Status legend
@@ -88,8 +88,9 @@ runtime is bundled or that the source app's behavior is reproduced.
   selection, and refusal of incomplete/unknown query options, alongside the
   existing parser, config-conversion, routing, DNS/packet, lifecycle, redaction
   and serialization tests.
-- The v0.2.3 workflow builds an unsigned universal APK with only Kotlin and
-  WireGuard and records included/excluded engines in `ENGINE-SUPPORT.txt`.
-  Update this section after the first successful Actions run.
+- The v0.2.3 workflow passed on commit `14549295651f49d71c604af91da3b7fdd84d41ab`
+  (run `52524310812`): the release variant assembled, the unsigned check passed,
+  and an Actions artifact containing the APK, checksum and `ENGINE-SUPPORT.txt`
+  was uploaded. This is build evidence only, not a connection/device test.
 - No controlled-server, emulator, physical-device or VPN traffic integration
   test has been completed. See `TEST_RESULTS.md` and `LIMITATIONS.md`.

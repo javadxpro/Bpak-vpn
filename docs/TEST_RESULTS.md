@@ -28,9 +28,9 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | libbox AAR build / generated API validation | NOT VERIFIED — the v0.2.2 release and v0.2.3 branch build intentionally omit the optional AAR |
 | `tools/validate.py` source/security checks | PASS — 0 errors and 0 warnings |
 | Android resource/manifest validity with aapt2 | PASS — manual AAPT2 compile/link of app resources and manifest |
-| Gradle `assembleDebug` / `assembleRelease` on this branch | Earlier release build passed at v0.2.2; v0.2.3 branch build is pending CI |
+| Gradle `assembleDebug` / `assembleRelease` on this branch | PASS in CI for commit `14549295651f49d71c604af91da3b7fdd84d41ab` |
 | APK produced locally | NO — local Gradle distribution/Android SDK are not installed in this sandbox |
-| APK produced in CI | v0.2.2 universal unsigned release APK passed and was published; v0.2.3 artifact pending; both omit libbox |
+| APK produced in CI | v0.2.2 universal unsigned APK was published; v0.2.3 universal unsigned APK passed signature checks and was uploaded as a 30-day Actions artifact; both omit libbox |
 
 Unit test coverage (64 tests): JSON/Base64 codecs; protocol detection and
 parsing for targeted URI/document formats; Hiddify install-link recognition as
@@ -68,12 +68,27 @@ unsigned for maintainer signing; no VPN traffic or real-peer behavior has been
 validated on a physical device. The v0.2.0 debug prerelease remains at
 <https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.0>.
 
-### v0.2.3 branch build (pending)
+### v0.2.3 branch build (observed)
 
-The new `build-unsigned-v0.2.3.yml` workflow is configured to build the
-Kotlin + WireGuard subset, verify the universal APK is unsigned, and upload the
-APK/checksum/engine manifest as an Actions artifact. No result is recorded until
-that workflow completes.
+Commit `14549295651f49d71c604af91da3b7fdd84d41ab` passed PR validation,
+debug build, and the dedicated unsigned universal release workflow. The
+release workflow passed source/security validation and core tests, assembled
+the release APK, verified it was structurally valid and had no valid signature,
+and uploaded the APK, SHA-256 file, and engine-support manifest as an Actions
+artifact. The artifact is available for 30 days from the run page.
+
+| Workflow | Run ID | Result | What ran |
+| --- | --- | --- | --- |
+| Pull request validation | `52524321108` | **PASS** | source/dependency validation, core tests, Android lint/compiler, security checks and debug assembly |
+| Debug build | `52524310697` | **PASS** | source validation, unit tests, debug APK assembly and asset upload |
+| Universal unsigned release build | `52524310812` | **PASS** | source/security validation, unit tests, release assembly, unsigned verification and artifact upload |
+
+Download the artifact from
+<https://github.com/javadxpro/Bpak-vpn/actions/runs/52524310812>. The build is
+not a published v0.2.3 GitHub Release and does not modify v0.2.2. It has not
+been installed or tested on physical hardware. The sandbox could observe the
+successful upload but could not retrieve the binary from GitHub's artifact
+storage endpoint; the run's **Artifacts** section is the download path.
 
 ### Historical CI verification (observed)
 

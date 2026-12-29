@@ -32,7 +32,7 @@
 
 ## Release / CI
 
-- Earlier GitHub Actions runs encountered an account-wide artifact-storage quota. The v0.2.2 unsigned APK build passed and was published; its run was `52518919623`. The v0.2.3 branch artifact workflow is added to build the same verified engine subset; update this record after CI completes.
+- Earlier GitHub Actions runs encountered an account-wide artifact-storage quota. The v0.2.2 unsigned APK build passed and was published (`52518919623`). The v0.2.3 unsigned universal APK build passed CI (`52524310812`) and uploaded a temporary artifact; the artifact is not a GitHub Release.
 - The v0.2.2 universal release APK is **unsigned** for maintainer signing; follow `INSTALL.md`. The v0.2.0 debug APKs use AGP's debug key and install as a separate `.debug` package.
 
 ## Verification gap (highest priority)
