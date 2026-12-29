@@ -5,17 +5,17 @@
 - Android 6.0 (API 23) or later.
 - No root access.
 - A user-provided VPN/proxy configuration (share link/subscription, Clash/Mihomo/Stash YAML subset, Shadowrocket/Surge/Loon `[Proxy]` INI subset, Quantumult X `server_local`, `.ovpn`, `wg.conf`, sing-box/V2Ray JSON, file or QR code).
-- The v0.2.1 universal release includes the pinned WireGuard tunnel AAR and accepts `[Interface]`/`[Peer]` `.conf` profiles; device/server operation has not been integration-tested. `wireguard://` share links are preserved but cannot be connected by the current engine selector.
-- The already-published v0.2.1 release remains unsigned and does not include libbox. New releases from GitHub Actions will be signed with the persistent key configured in the `release-signing` environment; see [release signing setup](docs/RELEASE_SIGNING.md). The dedicated libbox source-build remains unverified; other specialized engines are incomplete. See the compatibility matrix.
+- The already-published v0.2.2 universal release includes the pinned WireGuard tunnel AAR and accepts `[Interface]`/`[Peer]` `.conf` profiles; device/server operation has not been integration-tested. It does not include libbox.
+- The v0.2.3 branch build adds a validated subset of self-contained `wireguard://` links and is distributed as an unsigned Actions artifact, not a published release. The libbox AAR/TUN adapter remains unverified and is intentionally omitted; other specialized engines are not bundled. See the compatibility matrix.
 
 ## Install from a release
 
-1. Download `app-universal-release-unsigned.apk` from [release v0.2.1](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.1). It contains arm64-v8a, armeabi-v7a, x86, and x86_64; the optional libbox AAR is not included.
-2. Verify the unsigned download: `sha256sum -c SHA256SUMS.txt`.
-3. The v0.2.1 APK is unsigned, so sign this release with your keystore before installing. Newer GitHub Actions releases are already signed; do not re-sign those APKs. For a new key, Android SDK Build Tools provide `keytool` and `apksigner`:
+1. Download `BpakVPN-v0.2.2-universal-unsigned.apk` from the already-published [v0.2.2 release](https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.2), or download the v0.2.3 unsigned artifact from its successful Actions run. Both are universal across arm64-v8a, armeabi-v7a, x86, and x86_64; neither includes libbox.
+2. Verify the unsigned download using the `SHA256SUMS.txt` shipped with that exact asset/artifact.
+3. The APK is unsigned, so sign it with your keystore before installing. Future signed GitHub releases should not be re-signed. For a new key, Android SDK Build Tools provide `keytool` and `apksigner`:
    ```
    keytool -genkeypair -v -keystore my-release.jks -alias bpak -keyalg RSA -keysize 4096 -validity 10000
-   apksigner sign --ks my-release.jks --ks-key-alias bpak --out Bpak-vpn-signed.apk app-universal-release-unsigned.apk
+   apksigner sign --ks my-release.jks --ks-key-alias bpak --out Bpak-vpn-signed.apk BpakVPN-v0.2.2-universal-unsigned.apk
    apksigner verify --verbose Bpak-vpn-signed.apk
    ```
    Keep a secure backup of your keystore; never commit it or share its passwords. Only APKs signed with the same key can update this release package in place.
@@ -30,7 +30,7 @@
 ```
 git clone https://github.com/javadxpro/Bpak-vpn.git
 cd Bpak-vpn
-./gradlew :core:verification           # 57 local pure-JVM tests (current workspace)
+./gradlew :core:verification           # 64 pure-JVM tests (current workspace)
 ./gradlew :app:assembleDebug           # debug APKs + universal
 ```
 
@@ -41,12 +41,14 @@ tools/bootstrap-tools.sh
 tools/verify.sh
 ```
 
-### Build the libbox AAR from source (configured; not yet verified)
+### Optional sing-box/libbox source build (not part of the verified APK)
 
-The release and dedicated AAR workflows are configured to compile libbox from
-pinned upstream source; PR/debug APK builds omit this optional AAR and can still
-validate the app. No successful AAR build has been recorded for this branch. To
-try it locally, install Go `1.26.0`, JDK 17, Android SDK and NDK
+A pinned source-build path exists for GPL-3.0 libbox, but the gomobile AAR and
+reflection-based Android TUN/service hand-off have not passed runtime/device
+integration. The v0.2.3 build intentionally omits libbox; do not treat a
+successful Kotlin compile or AAR build as proof that the engine connects.
+
+For research only, install Go `1.26.0`, JDK 17, Android SDK and NDK
 `28.0.13004108`, then run:
 
 ```
@@ -56,11 +58,9 @@ tools/build-libbox.sh       # verifies the pinned sing-box commit and builds app
 
 This links GPL-3.0 sing-box code into the APK. Read the complete license and
 source/build offer in [`licenses/`](licenses/) before redistributing. The AAR is
-intentionally generated during builds, not checked into Git.
-
-The manual `Build pinned sing-box libbox AAR` workflow is configured to upload
-the source-built AAR and checksum. No prebuilt binary mirror is used; the
-workflow must pass before treating libbox as available in an APK.
+intentionally generated during builds, not checked into Git. A future release
+must first pass generated-API, native-load, TUN hand-off and controlled-server
+integration tests before including it as a supported engine.
 
 ## First connection
 
@@ -86,7 +86,7 @@ its key. No account, telemetry or cloud state exists.
 ## Troubleshooting
 
 - **"VPN permission has not been granted"** — reopen the app and accept the system dialog; another always-on VPN may need to be disabled.
-- **"No installed engine"** — the verified v0.1.4 release does not contain libbox. For a local source build, run `tools/build-libbox.sh` before Gradle; the newer CI bundle is not yet verified. Check `docs/PROTOCOL_MATRIX.md` for protocol and format limits.
+- **"No installed engine"** — the v0.2.2 release and v0.2.3 build omit libbox. Some VMess, Hysteria, SSH, OpenVPN and raw sing-box profiles therefore remain config-only. Check `docs/PROTOCOL_MATRIX.md` for protocol and format limits; the experimental source-build is not a supported workaround until runtime integration is tested.
 - **WireGuard connects but app DNS/MTU/route settings seem ignored** — `GoBackend` builds the TUN from the wg.conf itself; only per-app split tunnelling is injected by the app (see `docs/LIMITATIONS.md`).
 - **`WireGuard start failed: NetworkOnMainThreadException`** — fixed in v0.1.2: `GoBackend` resolves peer hostnames with `InetAddress.getAllByName()` during `setState()`, which Android forbids on the main thread. All backend calls now run on a dedicated executor.
 - **وصل میشود ولی اینترنت کار نمیکند / سایتها باز نمیشوند** — در v0.1.2 اپ بلافاصله بعد از `wgTurnOn()` نوشته `Connected` میشد، حتی اگر سرور پاسخ نمیداد. v0.1.3 صبر میکند تا `GoBackend.getStatistics()` یک handshake واقعی (`latestHandshake > 0` و `tx > 0`) نشان دهد؛ در غیر این صورت بعد از تایماوت خطای `WireGuard handshake timed out` میدهد. اگر این خطا را دیدید، موارد زیر را بررسی کنید:

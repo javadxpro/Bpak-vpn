@@ -225,15 +225,25 @@ object ConfigParser {
             Protocol.TROJAN, Protocol.HYSTERIA, Protocol.HYSTERIA2, Protocol.ANYTLS -> user
             else -> ""
         }
-        val credentials = Credentials(
-            username = user,
-            password = pass.ifBlank { passwordFromQuery ?: passwordFromUserInfo },
-            uuid = q["uuid"] ?: user,
-            privateKey = q["private_key"] ?: q["privatekey"] ?: "",
-            publicKey = q["public_key"] ?: q["publickey"] ?: "",
-            presharedKey = q["presharedkey"] ?: q["psk"] ?: "",
-            extras = q.filterKeys { it in setOf("auth", "auth_str", "obfs-password", "password", "token", "flow", "encryption") }
-        )
+        val normalizedQuery = q.entries.associate { it.key.lowercase() to it.value }
+        val credentials = if (protocol == Protocol.WIREGUARD) {
+            Credentials(
+                privateKey = normalizedQuery["private_key"] ?: normalizedQuery["privatekey"]
+                    ?: u.userInfo.takeIf { it.isNotBlank() && ':' !in it }.orEmpty(),
+                publicKey = normalizedQuery["public_key"] ?: normalizedQuery["publickey"].orEmpty(),
+                presharedKey = normalizedQuery["preshared_key"] ?: normalizedQuery["presharedkey"] ?: normalizedQuery["psk"].orEmpty()
+            )
+        } else {
+            Credentials(
+                username = user,
+                password = pass.ifBlank { passwordFromQuery ?: passwordFromUserInfo },
+                uuid = q["uuid"] ?: user,
+                privateKey = q["private_key"] ?: q["privatekey"] ?: "",
+                publicKey = q["public_key"] ?: q["publickey"] ?: "",
+                presharedKey = q["presharedkey"] ?: q["psk"] ?: "",
+                extras = q.filterKeys { it in setOf("auth", "auth_str", "obfs-password", "password", "token", "flow", "encryption") }
+            )
+        }
         val p = base.copy(
             name = u.fragment,
             server = server,
@@ -243,7 +253,13 @@ object ConfigParser {
             transport = transport,
             fields = q + mapOf("userinfo" to u.userInfo, "path" to u.path),
             unsupportedFields = buildSet {
-                q.keys.filterTo(this) { it in setOf("mux", "seed", "keepalive") }
+                q.keys.filterTo(this) {
+                    it.lowercase() in setOf("mux", "seed", "keepalive") &&
+                        !(protocol == Protocol.WIREGUARD && it.equals("keepalive", ignoreCase = true))
+                }
+                if (protocol == Protocol.WIREGUARD) {
+                    q.keys.filterTo(this) { it.lowercase() !in WireGuardShareUri.supportedQueryFields() }
+                }
                 if (q.containsKey("mode") && transportKind == TransportKind.XHTTP) add("mode")
                 if (q.containsKey("plugin") && protocol in setOf(Protocol.SHADOWSOCKS, Protocol.SHADOWSOCKS_2022)) add("plugin")
                 if (q.containsKey("obfs") && protocol !in setOf(Protocol.HYSTERIA, Protocol.HYSTERIA2)) add("obfs")

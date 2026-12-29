@@ -442,6 +442,10 @@ fun suite(): Int {
         Assert.eq("AES-256-GCM", p.fields["cipher"])
         Assert.ok(p.credentials.extras.containsKey("ca"))
         Assert.ok(!Redaction.redact(ovpn).contains("SECRET"))
+        val withLibbox = EngineSelector.select(p, setOf(EngineId.LIBBOX))
+        Assert.ok(withLibbox is Selection.Success, "supported inline .ovpn profile should select libbox when the caller reports it available")
+        Assert.eq(EngineId.LIBBOX, (withLibbox as Selection.Success).engine)
+        Assert.ok(EngineSelector.select(p, setOf(EngineId.KOTLIN_PROXY)) is Selection.Unsupported)
     }
     t.test("OpenVPN supports multiple remotes and inline tls-auth, rejects external file references") {
         val ovpn = "client\nproto udp\nremote one.example 1194 udp\nremote two.example 443 tcp-client\nremote-random\nkey-direction 1\n<tls-auth>\nINLINE-TA-KEY\n</tls-auth>\n"
@@ -467,6 +471,38 @@ fun suite(): Int {
         Assert.eq(key, p.credentials.privateKey)
         Assert.ok(p.unsupportedFields.contains("Interface.Jc"))
         Assert.ok(Validator.validate(p).none { it.field == "private_key" })
+    }
+    t.test("complete WireGuard share URI converts to a config and selects the bundled tunnel") {
+        val privateKey = Encoding.base64Encode(ByteArray(32) { it.toByte() })
+        val publicKey = Encoding.base64Encode(ByteArray(32) { (it + 32).toByte() })
+        val link = "wireguard://${Encoding.percentEncode(privateKey)}@wg.example:51820" +
+            "?PublicKey=${Encoding.percentEncode(publicKey)}&Address=10.0.0.2%2F32" +
+            "&AllowedIPs=0.0.0.0%2F0%2C%3A%3A%2F0&DNS=1.1.1.1%2C8.8.8.8" +
+            "&MTU=1380&PersistentKeepalive=25#WG"
+        val profile = ConfigParser.parseSingle(link).first!!
+        Assert.eq(Protocol.WIREGUARD, profile.protocol)
+        Assert.eq(privateKey, profile.credentials.privateKey)
+        Assert.eq(publicKey, profile.credentials.publicKey)
+        val generated = WireGuardShareUri.toConfigText(profile)!!
+        Assert.contains(generated, "Address = 10.0.0.2/32")
+        Assert.contains(generated, "AllowedIPs = 0.0.0.0/0, ::/0")
+        Assert.contains(generated, "Endpoint = wg.example:51820")
+        Assert.contains(generated, "PersistentKeepalive = 25")
+        Assert.eq(link, profile.export())
+        val selection = EngineSelector.select(profile, setOf(EngineId.WIREGUARD_TUNNEL))
+        Assert.ok(selection is Selection.Success)
+        Assert.eq(EngineId.WIREGUARD_TUNNEL, (selection as Selection.Success).engine)
+    }
+    t.test("incomplete or unknown WireGuard URI options are refused") {
+        val privateKey = Encoding.base64Encode(ByteArray(32) { it.toByte() })
+        val publicKey = Encoding.base64Encode(ByteArray(32) { (it + 32).toByte() })
+        val missingRoute = "wireguard://wg.example:51820?privateKey=${Encoding.percentEncode(privateKey)}&publicKey=${Encoding.percentEncode(publicKey)}&address=10.0.0.2%2F32"
+        val incomplete = ConfigParser.parseSingle(missingRoute).first!!
+        Assert.ok(EngineSelector.select(incomplete, setOf(EngineId.WIREGUARD_TUNNEL)) is Selection.Unsupported)
+        Assert.ok(Validator.validate(incomplete).any { it.field == "wireguard" })
+        val unknown = ConfigParser.parseSingle(missingRoute + "&reserved=1,2,3").first!!
+        Assert.ok(unknown.unsupportedFields.contains("reserved"))
+        Assert.ok(EngineSelector.select(unknown, setOf(EngineId.WIREGUARD_TUNNEL)) is Selection.Unsupported)
     }
     t.test("export preserves every query field (no silent discard)") {
         val uri = "vless://11111111-2222-3333-4444-555555555555@h.example:443?encryption=none&type=ws&path=%2Fa&custom=keep&pbk=XYZ#N"

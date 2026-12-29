@@ -22,22 +22,22 @@ Command: `tools/verify.sh` (JDK 21.0.8.2, Kotlin 2.1.21, android.jar API 35).
 | Check | Result |
 | --- | --- |
 | `:core` Kotlin compilation | PASS — 0 errors |
-| `:core` unit suite | **PASS — 62 / 62** |
-| Android app type-check against Android 35 stubs | PASS — 0 errors; deprecation warnings for `android.hardware.Camera` only. WireGuard classes are represented by local type-check stubs in `tools/stubs/`; reflection-based libbox code type-checks without validating the generated AAR API. |
-| Real WireGuard AAR compilation locally | NOT RUN — the sandbox verification uses local stubs; historical v0.1.4 CI compiled the real dependency |
-| libbox AAR build / generated API validation | NOT VERIFIED — the v0.2.1 release intentionally omits the optional AAR; no libbox-containing APK is published |
+| `:core` unit suite | **PASS — 64 / 64** |
+| Android app type-check against Android 35 stubs | PASS — 0 errors; deprecation warnings for `android.hardware.Camera` only. WireGuard classes are represented by local type-check stubs in `tools/stubs/`; this does not exercise the real AAR. |
+| Real WireGuard AAR compilation locally | NOT RUN — the sandbox verification uses local stubs; CI release builds resolve the pinned AAR |
+| libbox AAR build / generated API validation | NOT VERIFIED — the v0.2.2 release and v0.2.3 branch build intentionally omit the optional AAR |
 | `tools/validate.py` source/security checks | PASS — 0 errors and 0 warnings |
 | Android resource/manifest validity with aapt2 | PASS — manual AAPT2 compile/link of app resources and manifest |
-| Gradle `assembleDebug` / `assembleRelease` on this branch | `assembleDebug` PASS in CI; `assembleRelease` PASS in release run `50447587923` |
-| APK produced locally | NO — local Gradle distribution download is blocked in this sandbox |
-| APK produced in CI | v0.2.1 universal release-unsigned APK PASS and published; includes four ABIs, optional libbox AAR omitted |
+| Gradle `assembleDebug` / `assembleRelease` on this branch | Earlier release build passed at v0.2.2; v0.2.3 branch build is pending CI |
+| APK produced locally | NO — local Gradle distribution/Android SDK are not installed in this sandbox |
+| APK produced in CI | v0.2.2 universal unsigned release APK passed and was published; v0.2.3 artifact pending; both omit libbox |
 
-Unit test coverage (62 tests): JSON/Base64 codecs; protocol detection and
+Unit test coverage (64 tests): JSON/Base64 codecs; protocol detection and
 parsing for targeted URI/document formats; Hiddify install-link recognition as
 a manual subscription, Clash/Mihomo/Stash-compatible YAML block/inline proxy
 imports, Shadowrocket/Surge/Loon and Quantumult X local INI entry conversion,
-ShadowsocksR config-only import and refusal, WireGuard
-conversion, unsupported-type handling and routing-loss warnings;
+ShadowsocksR config-only import and refusal, WireGuard `.conf` and share-URI
+conversion (including incomplete/unknown-option refusal), unsupported-type handling and routing-loss warnings;
 OpenVPN multiple remotes, inline TLS materials and external-file rejection;
 Hysteria/Naive/SOCKS conversion;
 limited V2Ray single-outbound conversion and rejection of routing/mKCP cases;
@@ -49,25 +49,31 @@ selection; MASQUE rejection; and WireGuard engine selection. Tests do not
 exercise generated libbox configuration against a real AAR or connect to a
 server.
 
-### Current-branch CI verification (observed)
+### v0.2.2 CI verification (observed)
 
-The current release commit `9348e474d66328d302cf9d6bc0d8f7ebb51301ba`
-passed PR validation, debug packaging, and the release workflow. The v0.2.1
-release job deliberately skips the optional source-built libbox AAR and publishes
-one unsigned universal release APK containing all four supported ABIs. The APK
-is CI-built but not installed or tested on physical hardware.
+The release commit `0f3a44fd4a51841a8a6c3377ce341f262b6142ee` passed PR
+validation, debug packaging, and the unsigned release workflow. The published
+v0.2.2 artifact contains the four configured ABIs and omits libbox. It was not
+installed or tested on physical hardware.
 
 | Workflow | Run ID | Result | What ran |
 | --- | --- | --- | --- |
-| Pull request validation | `50447587464` | **PASS** | source validation, dependency resolution, 51 core tests, Android lint/compiler and security checks |
-| Debug build | `50447582026` | **PASS** | source validation, 51 core tests, `:app:assembleDebug`, checksums and v0.2.0 debug asset refresh |
-| Universal release build | `50447587923` | **PASS** | source validation, unit tests, `:app:assembleRelease`, universal APK collection, checksum generation and v0.2.1 publication |
+| Pull request validation | `52518919601` | **PASS** | source validation, dependency resolution, core tests, Android lint/compiler and security checks |
+| Debug build | `52518908936` | **PASS** | source validation, core tests, `:app:assembleDebug` and checksums |
+| Universal unsigned release build | `52518919623` | **PASS** | source validation, unit tests, `:app:assembleRelease`, unsigned verification, universal APK and SHA-256 publication |
 
 The universal release is at
-<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.1>. It is intentionally
+<https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.2>. It is intentionally
 unsigned for maintainer signing; no VPN traffic or real-peer behavior has been
 validated on a physical device. The v0.2.0 debug prerelease remains at
 <https://github.com/javadxpro/Bpak-vpn/releases/tag/v0.2.0>.
+
+### v0.2.3 branch build (pending)
+
+The new `build-unsigned-v0.2.3.yml` workflow is configured to build the
+Kotlin + WireGuard subset, verify the universal APK is unsigned, and upload the
+APK/checksum/engine manifest as an Actions artifact. No result is recorded until
+that workflow completes.
 
 ### Historical CI verification (observed)
 
@@ -210,15 +216,13 @@ repository.
 ## Honest summary
 
 A compiled APK is **not** proof of VPN functionality. The current workspace
-passes 62/62 pure-JVM tests and Android source type-checking (using local
-WireGuard stubs); current-branch PR validation and debug APK assembly passed in CI for the earlier source revision.
-The v0.2.0 debug APK omits libbox because the separate source-build step failed.
-The APK has not been installed on a device, connected to a peer, or shown to
-carry traffic; the WireGuard adapter has no current device/peer integration test. The v0.1.2 main-thread DNS fix, v0.1.3
-handshake gating and v0.1.4 Documents export have source/build evidence only;
-the export has not been exercised against Android's MediaStore or picker on a
-device. A `Connected` label remains an application state, not proof that web
-traffic flows. No VPN data path has been integration-tested or verified on
-physical Android hardware in this repository. The final objective ("verifiably
-functional on a device") therefore remains open and is listed as the top item
-in `LIMITATIONS.md`.
+passes 64/64 pure-JVM tests and Android source type-checking (using local
+WireGuard stubs). The published v0.2.2 APK omits libbox; the v0.2.3 workflow is
+configured to build the same verified engine subset plus WireGuard URI support.
+No APK has been installed on a device, connected to a peer, or shown to carry
+traffic; neither the Kotlin proxy nor WireGuard has a device/server integration
+test. A `Connected` label remains an application state backed by the engines'
+startup/probe checks, not proof that all web traffic flows. No VPN data path has
+been integration-tested or verified on physical Android hardware in this
+repository. The final objective ("verifiably functional on a device") remains
+open and is listed as the top item in `LIMITATIONS.md`.

@@ -36,7 +36,7 @@ object EngineCapabilities {
 
     val LIBBOX = EngineCapability(
         engine = EngineId.LIBBOX,
-        bundled = true,
+        bundled = false,
         protocols = setOf(
             Protocol.VLESS, Protocol.VMESS, Protocol.TROJAN, Protocol.SHADOWSOCKS,
             Protocol.SHADOWSOCKS_2022, Protocol.SOCKS5, Protocol.HTTP, Protocol.SSH,
@@ -54,7 +54,7 @@ object EngineCapabilities {
         rawDocumentOnly = setOf(
             Protocol.OPENCONNECT, Protocol.TAILSCALE, Protocol.TOR
         ),
-        note = "CI is configured to bundle GPL-3.0 sing-box v1.14.9 from source; build and device integration are not yet verified. OpenConnect/Tailscale/Tor require raw sing-box JSON."
+        note = "GPL-3.0 sing-box v1.14.9 source-build path exists, but no validated AAR/TUN hand-off is included in the verified APK. OpenConnect/Tailscale/Tor require raw sing-box JSON."
     )
 
     val XRAY = EngineCapability(
@@ -69,7 +69,7 @@ object EngineCapabilities {
         engine = EngineId.WIREGUARD_TUNNEL, bundled = true,
         protocols = setOf(Protocol.WIREGUARD),
         transports = emptySet(),
-        note = "com.wireguard.android:tunnel 1.0.20250531 (wireguard-go, UDP). UnifiedVpnService extends GoBackend.VpnService; the AAR service is removed from the merged manifest, so no second service is started."
+        note = "com.wireguard.android:tunnel 1.0.20250531 (wireguard-go, UDP); supports complete .conf files and a validated wireguard:// URI subset. UnifiedVpnService extends GoBackend.VpnService; the AAR service is removed from the merged manifest, so no second service is started."
     )
 
     val PLATFORM_IKEV2 = EngineCapability(
@@ -115,9 +115,9 @@ object EngineSelector {
                 candidates.filter { profile.protocol in it.protocols }.map { it.engine }
             )
         }
-        // WireGuard is UDP-only, but TransportKind has no UDP member and wg.conf
-        // carries its own endpoint/AllowedIPs. Its capability therefore declares
-        // no share-URI transport and is exempt from the transport-kind check.
+        // WireGuard is UDP-only, but TransportKind has no UDP member and its
+        // config carries the endpoint/AllowedIPs. Its capability declares no
+        // share-URI transport and is exempt from the transport-kind check.
         val usable = candidates.filter { capability -> supportsProfile(capability, profile, needsAdvancedTls) }
         val chosen = if (explicit != null) {
             if (!supportsProfile(explicit, profile, needsAdvancedTls)) {
@@ -140,8 +140,10 @@ object EngineSelector {
                     "OpenVPN share URIs are not self-contained; import a .ovpn profile or raw sing-box JSON"
                 profile.protocol == Protocol.OPENVPN && profile.format == ConfigFormat.OVPN && SingBoxConfig.build(profile) == null ->
                     "This .ovpn profile uses unsupported directives or external files; inline supported materials and retry, or use a dedicated OpenVPN client"
-                profile.protocol == Protocol.WIREGUARD && profile.format != ConfigFormat.WIREGUARD_CONF ->
-                    "WireGuard share URIs are not self-contained in this build; import a wg.conf file or raw sing-box JSON endpoint"
+                profile.protocol == Protocol.WIREGUARD && profile.format == ConfigFormat.SHARE_URI && WireGuardShareUri.toConfigText(profile) == null ->
+                    "This WireGuard share URI is incomplete or has unsupported values; import a complete wg.conf instead"
+                profile.protocol == Protocol.WIREGUARD && profile.format !in setOf(ConfigFormat.WIREGUARD_CONF, ConfigFormat.SHARE_URI) ->
+                    "WireGuard requires a complete wg.conf or a supported wireguard:// share URI"
                 profile.format == ConfigFormat.V2RAY_JSON && SingBoxConfig.build(profile) == null ->
                     "This V2Ray/Xray JSON uses features outside the supported single-outbound converter; the original document is preserved"
                 profile.unsupportedFields.isNotEmpty() ->
@@ -176,14 +178,18 @@ object EngineSelector {
         if (needsAdvancedTls && capability.engine == EngineId.KOTLIN_PROXY) return false
         if (profile.format != ConfigFormat.SING_BOX_JSON && profile.protocol in capability.rawDocumentOnly) return false
         if (profile.protocol == Protocol.OPENVPN && profile.format !in setOf(ConfigFormat.OVPN, ConfigFormat.SING_BOX_JSON)) return false
-        if (profile.protocol == Protocol.WIREGUARD && profile.format != ConfigFormat.WIREGUARD_CONF) return false
+        if (profile.protocol == Protocol.WIREGUARD) {
+            if (profile.format !in setOf(ConfigFormat.WIREGUARD_CONF, ConfigFormat.SHARE_URI)) return false
+            if (profile.format == ConfigFormat.SHARE_URI && WireGuardShareUri.toConfigText(profile) == null) return false
+        }
         val document = profile.protocol in setOf(Protocol.SING_BOX_JSON, Protocol.V2RAY_JSON, Protocol.CLASH_YAML)
-        val transportSupported = profile.transport.kind in capability.transports ||
-            document || (capability.engine == EngineId.WIREGUARD_TUNNEL && profile.format == ConfigFormat.WIREGUARD_CONF)
+        val wireGuardConfig = capability.engine == EngineId.WIREGUARD_TUNNEL &&
+            profile.protocol == Protocol.WIREGUARD && profile.format in setOf(ConfigFormat.WIREGUARD_CONF, ConfigFormat.SHARE_URI)
+        val transportSupported = profile.transport.kind in capability.transports || document || wireGuardConfig
         if (!transportSupported) return false
         return when (capability.engine) {
             EngineId.LIBBOX -> SingBoxConfig.build(profile) != null
-            EngineId.WIREGUARD_TUNNEL -> profile.protocol == Protocol.WIREGUARD && profile.format == ConfigFormat.WIREGUARD_CONF
+            EngineId.WIREGUARD_TUNNEL -> wireGuardConfig
             else -> true
         }
     }
@@ -193,7 +199,7 @@ object EngineSelector {
         val cap = EngineCapabilities.byId(engine) ?: return "Unknown engine"
         return when {
             engine in available -> "Available"
-            engine == EngineId.LIBBOX -> "Not available in this APK — source-build the GPL-3.0 AAR"
+            engine == EngineId.LIBBOX -> "Not bundled in this APK — AAR/TUN runtime integration is not verified"
             cap.bundled -> "Bundled (not registered)"
             else -> "Not installed — ${cap.note}"
         }

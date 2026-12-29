@@ -6,12 +6,12 @@
 | --- | --- | --- | --- | --- | --- |
 | Kotlin standard library | 2.1.21 | Kotlin compiler / Maven Central | Apache-2.0 | Language runtime | bundled by Gradle |
 | ZXing `core` | 3.5.3 | Maven Central | Apache-2.0 | QR code decoding (camera frames and images) | pinned |
-| WireGuard `tunnel` AAR | `com.wireguard.android:tunnel:1.0.20250531` | Maven Central | Apache-2.0 | WireGuard userspace engine (`wireguard-go`, `GoBackend`) | Gradle-pinned; bundled in v0.2.1 universal release and v0.2.0 debug APKs; supplies `libwg-go.so` for arm64-v8a, armeabi-v7a, x86, x86_64. Release/debug assembly is CI-verified; device operation is not. |
+| WireGuard `tunnel` AAR | `com.wireguard.android:tunnel:1.0.20250531` | Maven Central | Apache-2.0 | WireGuard userspace engine (`wireguard-go`, `GoBackend`) | Gradle-pinned; bundled in the published v0.2.2 APK and v0.2.3 branch build; supplies `libwg-go.so` for arm64-v8a, armeabi-v7a, x86, x86_64. APK assembly is CI-verified; device operation is not. |
 | AndroidX `annotation` (transitive) | 1.9.1 | Maven Central | Apache-2.0 | annotations used by the AAR | runtime only, resolved from AAR metadata |
 | AndroidX `collection` (transitive) | 1.5.0 | Maven Central | Apache-2.0 | `ArraySet` used by `GoBackend` | runtime only, resolved from AAR metadata |
 | `desugar_jdk_libs` | 2.1.5 | Google Maven | Apache-2.0 | Java 17 library APIs on API 23+ | `coreLibraryDesugaring`; required by the AAR |
 | Android framework | compileSdk 35 | Android SDK | Android SDK license | VpnService, UI, Keystore | UI still uses framework `View`s; AndroidX is enabled only for the AAR's transitive runtime deps |
-| sing-box / libbox AAR | `v1.14.9` (`45705f2fd5aaece9b64ee55802b5ec04e658c6a0`) | `SagerNet/sing-box` source build; upstream Android tags plus project `with_grpc` tag | GPL-3.0 | multi-protocol engine | **Configured but not verified**: the dedicated AAR workflow invokes `.github/actions/build-libbox`; release/debug APK workflows omit this optional AAR. No successful AAR build is recorded for this branch. Local source builds use `tools/build-libbox.sh`. |
+| sing-box / libbox AAR | `v1.14.9` (`45705f2fd5aaece9b64ee55802b5ec04e658c6a0`) | `SagerNet/sing-box` source build; upstream Android tags plus project `with_grpc` tag | GPL-3.0 | optional multi-protocol engine | **Not included in verified APKs**: source-build path and adapter exist, but AAR/TUN service runtime integration has not passed device testing. v0.2.3 intentionally omits it. Local research builds use `tools/build-libbox.sh`. |
 
 The `:core` module has **no dependencies at all** — its JSON, Base64, packet and DNS codecs are implemented in this repository.
 
@@ -34,7 +34,7 @@ The `:core` module has **no dependencies at all** — its JSON, Base64, packet a
 ## License compliance
 
 - This project's own code is licensed **Apache-2.0** (`LICENSE`). `NOTICE` lists upstream attributions.
-- This branch configures a source build of sing-box `v1.14.9` libbox, but no current-branch AAR or APK containing it has been verified or published. The latest verified public release is v0.1.4 and does not include libbox. Its GPL-3.0 license text is included at `licenses/GPL-3.0.txt`, and its original notice is `licenses/SAGER.NET-SING-BOX-GPL-3.0.txt`.
+- The published v0.2.2 release and v0.2.3 branch build omit sing-box libbox. Its pinned `v1.14.9` source-build path remains experimental; no libbox-containing APK has been runtime-verified or published. GPL-3.0 license text is included at `licenses/GPL-3.0.txt`, and the upstream notice is `licenses/SAGER.NET-SING-BOX-GPL-3.0.txt`.
 - The app's original source remains Apache-2.0. Any APK that links GPL-3.0 code must be distributed in compliance with the applicable GPL-3.0 terms. This branch includes a pinned source-build script, toolchain pins, license text, and intended source-build instructions; no libbox-containing APK has been verified or published from this branch. Review the materials before redistributing; this is not legal advice.
 - OpenVPN 3 (AGPL-3.0), Xray-core (MPL-2.0), AmneziaWG, Psiphon and other research entries are not copied or bundled by this branch. Some protocol implementations exist in the pinned sing-box source-build configuration; see `docs/PROTOCOL_MATRIX.md` for the unverified engine status and config-format restrictions.
 - MPL-2.0 (Xray-core) and Apache-2.0 (amneziawg-android, ZXing) files are not vendored.
@@ -48,4 +48,4 @@ The `:core` module has **no dependencies at all** — its JSON, Base64, packet a
 - `tools/build-libbox.sh` verifies the checked-out upstream commit against the pinned SHA before running `gomobile bind`.
 - `tools/bootstrap-tools.sh` verifies the downloaded `android.jar` against its Git blob SHA-1.
 - `tools/validate.py` fails CI if dependency pins disappear (including the WireGuard AAR and desugaring pins), if the manifest does not remove the AAR's own `VpnService`, if a private key/token appears in the tree, or if a binary artifact is committed.
-- `app/libs/` is ignored by git. The v0.2.1 release and debug workflows compile without the optional AAR; the manual `build-libbox.yml` workflow builds from pinned source and uploads the AAR and checksum. No third-party binary mirror is used.
+- `app/libs/` is ignored by git. The v0.2.2 release and v0.2.3 unsigned branch build compile without the optional AAR; the manual `build-libbox.yml` workflow can build from pinned source for research and uploads the AAR/checksum. No third-party binary mirror is used.

@@ -14,9 +14,9 @@ permissions:
 
 jobs:
   release:
-    # v0.2.2 is intentionally unsigned and is built/uploaded by the dedicated
-    # manual workflow. Keep persistent-key signing for later releases.
-    if: ${{ github.ref_name != 'v0.2.2' && inputs.tag != 'v0.2.2' }}
+    # v0.2.2 is published unsigned; v0.2.3 is deliberately built unsigned by
+    # the available-engines workflow. Keep persistent-key signing for later releases.
+    if: ${{ github.ref_name != 'v0.2.2' && github.ref_name != 'v0.2.3' && inputs.tag != 'v0.2.2' && inputs.tag != 'v0.2.3' }}
     name: Signed universal release APK + GitHub Release
     environment: release-signing
     runs-on: ubuntu-latest

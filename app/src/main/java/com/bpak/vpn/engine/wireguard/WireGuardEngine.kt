@@ -217,7 +217,13 @@ class WireGuardEngine(private val context: Context) : VpnEngine {
      * GoBackend builds the TUN from the parsed Config.
      */
     private fun buildConfig(request: EngineRequest): Config {
-        val parsed = Config.parse(ByteArrayInputStream(request.profile.raw.toByteArray(Charsets.UTF_8)))
+        val source = when (request.profile.format) {
+            ConfigFormat.WIREGUARD_CONF -> request.profile.raw
+            ConfigFormat.SHARE_URI -> WireGuardShareUri.toConfigText(request.profile)
+                ?: throw IllegalArgumentException("WireGuard share URI is incomplete or unsupported")
+            else -> throw IllegalArgumentException("WireGuard requires a .conf file or supported share URI")
+        }
+        val parsed = Config.parse(ByteArrayInputStream(source.toByteArray(Charsets.UTF_8)))
         val original = parsed.getInterface()
         val iface = Interface.Builder()
             .addAddresses(original.addresses)

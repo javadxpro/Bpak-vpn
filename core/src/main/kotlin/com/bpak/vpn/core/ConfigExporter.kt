@@ -10,8 +10,8 @@ object ConfigExporter {
     fun export(profile: VpnProfile): String {
         if (profile.format in DOCUMENT_FORMATS) return profile.raw
         if (profile.protocol == Protocol.VMESS || profile.protocol == Protocol.AMNEZIA_WG ||
-            profile.protocol == Protocol.SHADOWSOCKS || profile.protocol == Protocol.SHADOWSOCKS_R ||
-            profile.protocol == Protocol.SHADOWSOCKS_2022
+            profile.protocol == Protocol.WIREGUARD || profile.protocol == Protocol.SHADOWSOCKS ||
+            profile.protocol == Protocol.SHADOWSOCKS_R || profile.protocol == Protocol.SHADOWSOCKS_2022
         ) return profile.raw
         val scheme = schemeFor(profile.protocol)
         val internal = setOf("userinfo", "path", "parse_error", "outbound_count")

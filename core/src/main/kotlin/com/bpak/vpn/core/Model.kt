@@ -41,9 +41,9 @@ enum class Protocol(val wire: String, val display: String) {
 }
 
 enum class EngineId(val display: String, val description: String) {
-    KOTLIN_PROXY("Bundled proxy engine", "In-process Kotlin TUN engine: TCP/UDP relay, DNS, SOCKS/HTTP/SS/Trojan/VLESS dialers."),
-    LIBBOX("sing-box / libbox", "GPL-3.0 gomobile AAR built from pinned SagerNet/sing-box sources; CI bundling is configured but not yet verified."),
-    WIREGUARD_TUNNEL("WireGuard tunnel", "com.wireguard.android:tunnel (userspace/kernel backend)."),
+    KOTLIN_PROXY("Bundled proxy engine", "In-process Kotlin TUN engine: TCP proxy relay, DNS over UDP, and SOCKS/HTTP/SS/Trojan/VLESS dialers."),
+    LIBBOX("sing-box / libbox", "Optional GPL-3.0 adapter; not included in the verified APK until the source-built AAR and Android TUN hand-off pass runtime integration."),
+    WIREGUARD_TUNNEL("WireGuard tunnel", "com.wireguard.android:tunnel userspace backend; accepts .conf files and a validated wireguard:// URI subset."),
     OPENVPN3("OpenVPN 3", "OpenVPN 3 Core C++ library (AGPL-3.0)."),
     PLATFORM_IKEV2("Platform IKEv2", "Android Ikev2VpnProfile / VpnManager (API 30+)."),
     TAILSCALE_ENGINE("Tailscale", "libtailscale / tailscale-android engine."),

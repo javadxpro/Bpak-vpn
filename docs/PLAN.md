@@ -11,22 +11,22 @@
 | 4 | Primary engine: Kotlin TUN relay + TCP state machine | Done | `ProxyEngine.kt`, `Packet.kt` |
 | 4 | Primary engine dialers: SOCKS4/5, HTTP(S) CONNECT, SS AEAD, Trojan, VLESS (TCP/WS/TLS) | Done | `engine/dial/Dialers.kt` |
 | 4 | DNS forwarding (DoH/DoT/UDP/TCP) | Done | `DnsResolver.kt` |
-| 5 | libbox engine adapter + sing-box config builder | Source implementation/type-check complete; AAR build, generated API and runtime are not verified | `LibboxEngine.kt`, `SingBoxConfig.kt`, `tools/build-libbox.sh` |
-| 5 | Dedicated WireGuard/Xray/IKEv2/Psiphon/DNS-tunnel engines; OpenVPN/OpenConnect/Tailscale/Tor libbox endpoints | **Partially done** — bundled official WireGuard tunnel engine (v0.1.1) + libbox adapter + pinned upstream build tags + raw-JSON endpoints; Xray/IKEv2/Psiphon/DNS-tunnel engines still not integrated | `WireGuardEngine.kt`, `PROTOCOL_MATRIX.md`, `LIMITATIONS.md`, `tools/build-libbox.sh` |
+| 5 | libbox engine adapter + sing-box config builder | Config conversion and reflection adapter remain in source; optional AAR/TUN hand-off is not runtime-verified and is intentionally excluded from v0.2.3 | `LibboxEngine.kt`, `SingBoxConfig.kt`, `tools/build-libbox.sh` |
+| 5 | Dedicated WireGuard/Xray/IKEv2/Psiphon/DNS-tunnel engines; OpenVPN/OpenConnect/Tailscale/Tor libbox endpoints | **Partially done** — WireGuard tunnel engine is bundled and now accepts `.conf` plus a validated share-URI subset; other dedicated engines are skipped pending a verified Android runtime | `WireGuardEngine.kt`, `WireGuardShareUri.kt`, `PROTOCOL_MATRIX.md`, `LIMITATIONS.md` |
 | 6 | Unified configuration management (file/clipboard/QR/URL/subscription/manual, groups, edit, duplicate, export, history) | Done | `ConfigParser.kt`, `Repository.kt`, `Screens.kt`, `QrScannerActivity.kt` |
 | 7 | Split tunnelling + network controls | Done | `AppRoutingScreen`, `RoutePlanner`, service builder |
 | 8 | Monitoring, diagnostics, 13 screens, live log and Documents export | Done in v0.1.4 (user-initiated, redacted report; Android 10+ MediaStore, older versions SAF) | `Screens2.kt`, `MainActivity.kt`, `Widgets.kt` |
 | 8 | Security: Keystore vault, redaction, no telemetry, no backups | Done; exported diagnostics are explicit, do not add the raw profile, use best-effort secret redaction, and may include server hostname/IP | `SecureStore.kt`, `Redaction.kt`, manifest |
-| 9 | Automated unit tests | 51 passing in latest local verification | `VerifyMain.kt`, `TEST_RESULTS.md` |
+| 9 | Automated unit tests | 64 passing in latest local verification | `VerifyMain.kt`, `TEST_RESULTS.md` |
 | 9 | Instrumented / controlled-server integration tests | **Not done** | highest priority next milestone |
-| 10 | GitHub Actions PR / debug / release | Current v0.2.1 PR validation (`50447587464`), debug build (`50447582026`), and universal unsigned release (`50447587923`) passed; release and debug APKs omit optional libbox. An earlier all-engine build (`50322708464`) failed in the optional libbox source-build step. | `.github/workflows/`, `.github/actions/build-libbox/` |
-| 10 | Release APK, SHA-256, release notes, GitHub Release | v0.2.1 universal release-variant APK published unsigned for maintainer signing; includes arm64-v8a, armeabi-v7a, x86, and x86_64. Optional libbox omitted; no physical-device verification. | `release.yml`, run `50447587923`, release `v0.2.1` |
+| 10 | GitHub Actions PR / debug / release | v0.2.2 PR validation, debug and unsigned APK runs passed. A v0.2.3 branch workflow now builds only the Kotlin + WireGuard engine set and uploads an unsigned artifact; first run pending. | `.github/workflows/`, `.github/actions/build-libbox/` |
+| 10 | Release APK, SHA-256, release notes, GitHub Release | v0.2.2 universal release APK is published unsigned; v0.2.3 is an unsigned Actions artifact, not a GitHub Release. Both omit optional libbox; no physical-device verification. | `release.yml`, `build-unsigned-v0.2.3.yml`, release `v0.2.2` |
 
 ## Next milestones (in priority order)
 
 1. **Integration harness**: run a controlled SOCKS5/HTTP/Shadowsocks/Trojan/VLESS server and an Android emulator, assert that HTTP traffic traverses the TUN, verify DNS answers and record real throughput. Mark protocols `integration-tested` only after this.
 2. **Physical-device matrix**: ARM64 + ARMv7, API 23/29/35, Wi-Fi→mobile migration, Doze, always-on VPN, boot restore, process termination, VPN permission lifecycle.
-3. **Verify the configured libbox AAR build in CI** from the pinned commit, confirm the generated API and APK contents, then run end-to-end device tests for selected libbox protocols and the bundled WireGuard engine.
+3. **Keep libbox out of release builds until runtime integration is proven**: build the pinned AAR for research, validate generated API/native loading and TUN hand-off on an emulator/device, then test selected protocols against controlled servers before changing the support matrix.
 4. **UDP relay** for the bundled engine (SOCKS5 UDP ASSOCIATE + protocol-specific UDP) to support QUIC.
 5. **Dedicated engines** for the remaining families, each behind `VpnEngine` with its own capability declaration.
 6. **Security testing**: packet capture for DNS/IPv6/kill-switch leak claims, certificate validation tests, redaction fuzzing.

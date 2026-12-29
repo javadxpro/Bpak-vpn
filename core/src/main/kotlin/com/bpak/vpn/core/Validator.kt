@@ -44,6 +44,13 @@ object Validator {
                 if (p.credentials.publicKey.isBlank() && p.format == ConfigFormat.WIREGUARD_CONF) {
                     issues += ValidationIssue("public_key", "Peer public key is missing")
                 }
+                if (p.protocol == Protocol.WIREGUARD && p.format == ConfigFormat.SHARE_URI &&
+                    WireGuardShareUri.toConfigText(p) == null) {
+                    issues += ValidationIssue(
+                        "wireguard",
+                        "WireGuard share URI must include valid keys, interface address, AllowedIPs, and a reachable endpoint"
+                    )
+                }
             }
             Protocol.OPENVPN -> if (p.format == ConfigFormat.OVPN && !p.fields.containsKey("remote")) {
                 issues += ValidationIssue("remote", "OpenVPN profile has no remote directive")

@@ -11,12 +11,12 @@ android {
         applicationId = "com.bpak.vpn"
         minSdk = 23
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.2.2"
-        // No native libraries of our own. The GPL-3.0 libbox.aar is optional:
-        // release builds source-build it from the pinned upstream commit, while
-        // debug/PR builds can omit it. Local builds that need libbox must run
-        // tools/build-libbox.sh first.
+        versionCode = 9
+        versionName = "0.2.3"
+        // The GPL-3.0 libbox.aar is optional and intentionally omitted from
+        // verified APKs until its source-built AAR and Android TUN hand-off pass
+        // runtime integration. The bundled Kotlin and WireGuard engines build
+        // without it; app/libs/libbox.aar remains an opt-in local experiment.
     }
 
     signingConfigs {
